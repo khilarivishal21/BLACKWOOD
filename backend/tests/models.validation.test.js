@@ -149,7 +149,7 @@ describe('Booking Model Schema & Concurrency Fields', () => {
       expiresAt: new Date(Date.now() + 15 * 60 * 1000),
     });
     await booking.validate();
-    assert.equal(booking.status, 'pending');
+    assert.equal(booking.status, 'PENDING');
     assert.equal(booking.idempotencyKey, 'idem-key-001');
   });
 });
@@ -164,7 +164,7 @@ describe('Payment & Review Models', () => {
       idempotencyKey: 'pay-idem-001',
     });
     await payment.validate();
-    assert.equal(payment.status, 'pending');
+    assert.equal(payment.status, 'PENDING');
 
     const badReview = new Review({
       hotelId: oid(),
@@ -189,7 +189,10 @@ describe('Schema Indexes & Validation Utilities', () => {
       opts,
     }));
     const paidPartial = paymentIndexes.find(
-      (i) => i.keys === 'bookingId' && i.opts?.unique && i.opts?.partialFilterExpression?.status === 'paid'
+      (i) =>
+        i.keys === 'bookingId' &&
+        i.opts?.unique &&
+        i.opts?.partialFilterExpression?.status?.$in?.includes('PAID')
     );
     assert.ok(paidPartial);
   });

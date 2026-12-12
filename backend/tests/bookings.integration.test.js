@@ -9,7 +9,6 @@ const User = require('../src/modules/users/user.model');
 const Hotel = require('../src/modules/hotels/hotel.model');
 const Room = require('../src/modules/rooms/room.model');
 const Booking = require('../src/modules/bookings/booking.model');
-const Payment = require('../src/modules/payments/payment.model');
 const authService = require('../src/modules/auth/auth.service');
 const bookingService = require('../src/modules/bookings/booking.service');
 
@@ -18,13 +17,17 @@ const futureDateISO = (daysFromNow) => {
   return d.toISOString().slice(0, 10);
 };
 
-describe('Phase 6: Booking Engine, Availability, Concurrency & Idempotency', () => {
+describe('Phase 7: Booking Engine, Concurrency Stress & Lifecycle Integration', () => {
   let server;
   let baseUrl;
   let user1Token;
   let user2Token;
+  let owner1Token;
+  let owner2Token;
+  let adminToken;
   let hotelId;
-  let roomId;
+  let room1Id;
+  let room2Id;
   let inactiveRoomId;
   const createdEmails = [];
 
@@ -41,25 +44,32 @@ describe('Phase 6: Booking Engine, Availability, Concurrency & Idempotency', () 
     });
 
     const tag = Date.now();
-    const u1 = `bk.user1.${tag}@blackwood.test`;
-    const u2 = `bk.user2.${tag}@blackwood.test`;
-    const o1 = `bk.owner.${tag}@blackwood.test`;
-    createdEmails.push(u1, u2, o1);
+    const u1 = `p7.user1.${tag}@blackwood.test`;
+    const u2 = `p7.user2.${tag}@blackwood.test`;
+    const o1 = `p7.owner1.${tag}@blackwood.test`;
+    const o2 = `p7.owner2.${tag}@blackwood.test`;
+    const a1 = `p7.admin.${tag}@blackwood.test`;
+    createdEmails.push(u1, u2, o1, o2, a1);
 
-    const [, , owner] = await User.create([
+    const [, , owner1] = await User.create([
       { fullName: 'Guest One', email: u1, password: 'Password123', role: 'USER' },
       { fullName: 'Guest Two', email: u2, password: 'Password123', role: 'USER' },
-      { fullName: 'Hotel Owner', email: o1, password: 'Password123', role: 'HOTEL_OWNER' },
+      { fullName: 'Owner One', email: o1, password: 'Password123', role: 'HOTEL_OWNER' },
+      { fullName: 'Owner Two', email: o2, password: 'Password123', role: 'HOTEL_OWNER' },
+      { fullName: 'Admin One', email: a1, password: 'Password123', role: 'ADMIN' },
     ]);
 
     user1Token = (await authService.login({ email: u1, password: 'Password123' })).accessToken;
     user2Token = (await authService.login({ email: u2, password: 'Password123' })).accessToken;
+    owner1Token = (await authService.login({ email: o1, password: 'Password123' })).accessToken;
+    owner2Token = (await authService.login({ email: o2, password: 'Password123' })).accessToken;
+    adminToken = (await authService.login({ email: a1, password: 'Password123' })).accessToken;
 
     const hotel = await Hotel.create({
-      ownerId: owner._id,
-      name: `Blackwood Booking Palace ${tag}`,
-      slug: `blackwood-booking-palace-${tag}`,
-      description: 'Luxury heritage hotel for Phase 6 booking engine verification.',
+      ownerId: owner1._id,
+      name: `Blackwood Phase7 Palace ${tag}`,
+      slug: `blackwood-p7-palace-${tag}`,
+      description: 'Luxury heritage hotel for Phase 7 Booking Engine verification.',
       address: { street: '1 Palace Rd', city: 'Jaipur', country: 'India' },
       starRating: 5,
       approvalStatus: 'APPROVED',
@@ -67,40 +77,55 @@ describe('Phase 6: Booking Engine, Availability, Concurrency & Idempotency', () 
     });
     hotelId = hotel._id.toString();
 
-    const [activeRoom, disabledRoom] = await Room.create([
+    const [r1, r2, rInactive] = await Room.create([
       {
         hotelId: hotel._id,
         roomNumber: 'SUITE-101',
         title: 'Royal Courtyard Suite',
-        type: 'suite',
+        type: 'SUITE',
         description: 'Spacious luxury suite with private terrace.',
         pricePerNight: 500,
         currency: 'USD',
         maxOccupancy: 3,
         bedConfiguration: '1 King Bed',
+        status: 'AVAILABLE',
         isActive: true,
       },
       {
         hotelId: hotel._id,
-        roomNumber: 'SUITE-102',
+        roomNumber: 'DELUXE-102',
+        title: 'Garden Deluxe Room',
+        type: 'DELUXE',
+        description: 'Serene garden-facing room.',
+        pricePerNight: 300,
+        currency: 'USD',
+        maxOccupancy: 2,
+        bedConfiguration: '1 King Bed',
+        status: 'AVAILABLE',
+        isActive: true,
+      },
+      {
+        hotelId: hotel._id,
+        roomNumber: 'MAINT-103',
         title: 'Maintenance Suite',
-        type: 'suite',
+        type: 'SUITE',
         description: 'Inactive suite.',
         pricePerNight: 400,
         currency: 'USD',
         maxOccupancy: 2,
         bedConfiguration: '1 King Bed',
+        status: 'INACTIVE',
         isActive: false,
       },
     ]);
 
-    roomId = activeRoom._id.toString();
-    inactiveRoomId = disabledRoom._id.toString();
+    room1Id = r1._id.toString();
+    room2Id = r2._id.toString();
+    inactiveRoomId = rInactive._id.toString();
   });
 
   after(async () => {
     if (hotelId) {
-      await Payment.deleteMany({ userId: { $in: await User.find({ email: { $in: createdEmails } }).distinct('_id') } });
       await Booking.deleteMany({ hotelId });
       await Room.deleteMany({ hotelId });
       await Hotel.deleteOne({ _id: hotelId });
@@ -108,9 +133,7 @@ describe('Phase 6: Booking Engine, Availability, Concurrency & Idempotency', () 
     if (createdEmails.length > 0) {
       await User.deleteMany({ email: { $in: createdEmails } });
     }
-    if (server) {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    if (server) await new Promise((resolve) => server.close(resolve));
     await mongoose.connection.close();
   });
 
@@ -127,21 +150,49 @@ describe('Phase 6: Booking Engine, Availability, Concurrency & Idempotency', () 
     return { status: res.status, data };
   };
 
-  it('creates booking, enforces half-open intervals, same-day turnover, and idempotency', async () => {
+  it('validates dates, inactive rooms, mass-assignment, multiple rooms, same-day turnover, and idempotency', async () => {
     const d1 = futureDateISO(10);
-    const d2 = futureDateISO(12); // 2 nights: [d1, d2)
-    const d3 = futureDateISO(14); // 2 nights: [d2, d3) — same-day checkout/check-in!
+    const d2 = futureDateISO(12);
+    const d3 = futureDateISO(14);
 
-    // Availability check before booking
-    const availBefore = await apiFetch(
-      `/bookings/availability?roomId=${roomId}&checkInDate=${d1}&checkOutDate=${d2}`
-    );
-    assert.equal(availBefore.status, 200);
-    assert.equal(availBefore.data.data.available, true);
-    assert.equal(availBefore.data.data.nights, 2);
-    assert.equal(availBefore.data.data.totalAmount, 1120); // 1000 + 12% tax
+    // Past check-in rejected
+    const pastRes = await apiFetch('/bookings', {
+      method: 'POST',
+      token: user1Token,
+      body: {
+        hotelId,
+        roomId: room1Id,
+        checkInDate: '2020-01-01',
+        checkOutDate: d2,
+        guestsCount: 1,
+      },
+    });
+    assert.equal(pastRes.status, 400);
 
-    // Unavailable / inactive room check
+    // checkOut <= checkIn rejected
+    const badRange = await apiFetch('/bookings', {
+      method: 'POST',
+      token: user1Token,
+      body: { hotelId, roomId: room1Id, checkInDate: d2, checkOutDate: d1, guestsCount: 1 },
+    });
+    assert.equal(badRange.status, 400);
+
+    // Mass-assignment of totalAmount / status rejected
+    const massAssign = await apiFetch('/bookings', {
+      method: 'POST',
+      token: user1Token,
+      body: {
+        hotelId,
+        roomId: room1Id,
+        checkInDate: d1,
+        checkOutDate: d2,
+        guestsCount: 1,
+        totalAmount: 1,
+      },
+    });
+    assert.equal(massAssign.status, 400);
+
+    // Inactive room rejected
     const inactiveRes = await apiFetch('/bookings', {
       method: 'POST',
       token: user1Token,
@@ -149,104 +200,77 @@ describe('Phase 6: Booking Engine, Availability, Concurrency & Idempotency', () 
     });
     assert.equal(inactiveRes.status, 404);
 
-    // Create booking with Idempotency-Key
-    const idemKey = `idem-${Date.now()}`;
+    // Successful booking with Idempotency-Key
+    const idemKey = `p7-idem-${Date.now()}`;
     const createRes = await apiFetch('/bookings', {
       method: 'POST',
       token: user1Token,
       headers: { 'Idempotency-Key': idemKey },
-      body: {
-        hotelId,
-        roomId,
-        checkInDate: d1,
-        checkOutDate: d2,
-        guestsCount: 2,
-        guestDetails: { fullName: 'Guest One', phone: '+91 9876543210' },
-        specialRequests: 'Late evening arrival',
-      },
+      body: { hotelId, roomId: room1Id, checkInDate: d1, checkOutDate: d2, guestsCount: 2 },
     });
     assert.equal(createRes.status, 201);
     const booking = createRes.data.data.booking;
-    assert.equal(booking.status, 'pending');
-    assert.equal(booking.nights, 2);
+    assert.equal(booking.status, 'PENDING');
     assert.equal(booking.totalAmount, 1120);
-    assert.ok(booking.expiresAt);
-    assert.match(booking.bookingReference, /^BW-\d{8}-[A-F0-9]{8}$/);
 
-    // Repeated request with same Idempotency-Key returns original booking
+    // Idempotent replay
     const replayRes = await apiFetch('/bookings', {
       method: 'POST',
       token: user1Token,
       headers: { 'Idempotency-Key': idemKey },
-      body: {
-        hotelId,
-        roomId,
-        checkInDate: d1,
-        checkOutDate: d2,
-        guestsCount: 2,
-      },
+      body: { hotelId, roomId: room1Id, checkInDate: d1, checkOutDate: d2, guestsCount: 2 },
     });
     assert.equal(replayRes.status, 200);
     assert.equal(replayRes.data.data.replayed, true);
     assert.equal(replayRes.data.data.booking.id, booking.id);
 
-    // Overlapping date range must fail with 409
-    const overlapRes = await apiFetch('/bookings', {
+    // Multiple rooms in same hotel for identical dates succeeds
+    const room2Booking = await apiFetch('/bookings', {
       method: 'POST',
       token: user2Token,
-      body: {
-        hotelId,
-        roomId,
-        checkInDate: futureDateISO(11),
-        checkOutDate: futureDateISO(13),
-        guestsCount: 1,
-      },
+      body: { hotelId, roomId: room2Id, checkInDate: d1, checkOutDate: d2, guestsCount: 2 },
     });
-    assert.equal(overlapRes.status, 409);
+    assert.equal(room2Booking.status, 201);
 
-    // Same-day checkout (d2) -> check-in (d2) must SUCCEED
+    // Same-day checkout (d2) -> check-in (d2) succeeds
     const sameDayRes = await apiFetch('/bookings', {
       method: 'POST',
       token: user2Token,
-      body: {
-        hotelId,
-        roomId,
-        checkInDate: d2,
-        checkOutDate: d3,
-        guestsCount: 2,
-      },
+      body: { hotelId, roomId: room1Id, checkInDate: d2, checkOutDate: d3, guestsCount: 2 },
     });
     assert.equal(sameDayRes.status, 201);
 
-    // Lookup by ID, Reference, and My Bookings
-    const byId = await apiFetch(`/bookings/${booking.id}`, { token: user1Token });
-    assert.equal(byId.status, 200);
+    // Booking status, history pagination, reference, hotel owner & admin access
+    const statusRes = await apiFetch(`/bookings/${booking.id}/status`, { token: user1Token });
+    assert.equal(statusRes.status, 200);
+    assert.equal(statusRes.data.data.status, 'PENDING');
 
-    const byRef = await apiFetch(`/bookings/reference/${booking.bookingReference}`, {
-      token: user1Token,
-    });
-    assert.equal(byRef.status, 200);
+    const historyRes = await apiFetch('/bookings/history?page=1&limit=1', { token: user1Token });
+    assert.equal(historyRes.status, 200);
+    assert.equal(historyRes.data.data.items.length, 1);
 
-    const myList = await apiFetch('/bookings/my', { token: user1Token });
-    assert.equal(myList.status, 200);
-    assert.ok(myList.data.data.items.some((b) => b.id === booking.id));
+    const ownerHotelBookings = await apiFetch(`/bookings/hotel/${hotelId}`, { token: owner1Token });
+    assert.equal(ownerHotelBookings.status, 200);
+    assert.ok(ownerHotelBookings.data.data.items.length >= 2);
 
-    // Unauthorized access by user2
+    const otherOwnerBookings = await apiFetch(`/bookings/hotel/${hotelId}`, { token: owner2Token });
+    assert.equal(otherOwnerBookings.status, 403);
+
     const unauthGet = await apiFetch(`/bookings/${booking.id}`, { token: user2Token });
     assert.equal(unauthGet.status, 403);
   });
 
-  it('prevents double booking under 5 simultaneous concurrent requests for the same dates', async () => {
-    const cIn = futureDateISO(30);
-    const cOut = futureDateISO(32);
+  it('concurrency stress test: 10 simultaneous requests for same room/dates allow at most 1 booking', async () => {
+    const cIn = futureDateISO(60);
+    const cOut = futureDateISO(62);
 
-    const attempts = Array.from({ length: 5 }, (_, idx) =>
+    const attempts = Array.from({ length: 10 }, (_, idx) =>
       apiFetch('/bookings', {
         method: 'POST',
         token: idx % 2 === 0 ? user1Token : user2Token,
         body: {
           hotelId,
-          roomId,
+          roomId: room1Id,
           checkInDate: cIn,
           checkOutDate: cOut,
           guestsCount: 2,
@@ -258,89 +282,94 @@ describe('Phase 6: Booking Engine, Availability, Concurrency & Idempotency', () 
     const successes = results.filter((r) => r.status === 201);
     const conflicts = results.filter((r) => r.status === 409);
 
-    assert.equal(successes.length, 1, 'Exactly one concurrent booking must succeed');
-    assert.equal(conflicts.length, 4, 'All other concurrent bookings must fail with 409');
+    assert.equal(successes.length, 1, 'Exactly one of 10 concurrent bookings must succeed');
+    assert.equal(conflicts.length, 9, 'All 9 conflicting requests must fail with 409');
   });
 
-  it('handles pending booking expiration, confirmation rejection, and cancellation', async () => {
-    const eIn = futureDateISO(40);
-    const eOut = futureDateISO(42);
+  it('handles transaction rollback, expiration, cancellation rules, and admin audit override', async () => {
+    // Transaction rollback verification: exceed maxOccupancy after locking Room -> lockVersion must roll back!
+    const roomBefore = await Room.findById(room2Id);
+    const lockBefore = roomBefore.bookingLockVersion;
 
-    // Create a pending booking and backdate its expiresAt
-    const pendingRes = await apiFetch('/bookings', {
+    const rollbackRes = await apiFetch('/bookings', {
       method: 'POST',
       token: user1Token,
-      body: { hotelId, roomId, checkInDate: eIn, checkOutDate: eOut, guestsCount: 1 },
+      body: {
+        hotelId,
+        roomId: room2Id,
+        checkInDate: futureDateISO(70),
+        checkOutDate: futureDateISO(72),
+        guestsCount: 10, // exceeds room2 maxOccupancy=2 inside transaction
+      },
     });
-    assert.equal(pendingRes.status, 201);
-    const expiredId = pendingRes.data.data.booking.id;
+    assert.equal(rollbackRes.status, 400);
+    const roomAfter = await Room.findById(room2Id);
+    assert.equal(roomAfter.bookingLockVersion, lockBefore, 'Transaction rollback must revert Room.bookingLockVersion');
+
+    // Expiration: expired booking transitions to EXPIRED and cannot be confirmed or cancelled
+    const expIn = futureDateISO(80);
+    const expOut = futureDateISO(82);
+    const expCreate = await apiFetch('/bookings', {
+      method: 'POST',
+      token: user1Token,
+      body: { hotelId, roomId: room1Id, checkInDate: expIn, checkOutDate: expOut, guestsCount: 1 },
+    });
+    const expId = expCreate.data.data.booking.id;
 
     await Booking.updateOne(
-      { _id: expiredId },
+      { _id: expId },
       { $set: { expiresAt: new Date(Date.now() - 60 * 1000) } }
     );
 
-    // Availability is immediately released even before sweep
-    const availAfterExpiry = await apiFetch(
-      `/bookings/availability?roomId=${roomId}&checkInDate=${eIn}&checkOutDate=${eOut}`
-    );
-    assert.equal(availAfterExpiry.status, 200);
-    assert.equal(availAfterExpiry.data.data.available, true);
+    const swept = await bookingService.expireStalePendingBookings();
+    assert.ok(swept >= 1);
 
-    // Expired booking cannot be confirmed
-    const confirmExpired = await apiFetch(`/bookings/${expiredId}/confirm`, {
+    const expStatus = await apiFetch(`/bookings/${expId}/status`, { token: user1Token });
+    assert.equal(expStatus.data.data.status, 'EXPIRED');
+
+    const cancelExpired = await apiFetch(`/bookings/${expId}/cancel`, {
       method: 'PATCH',
       token: user1Token,
     });
-    assert.equal(confirmExpired.status, 409);
+    assert.equal(cancelExpired.status, 409);
 
-    // Create another expired hold and verify background sweep cancels it
-    const pending2 = await apiFetch('/bookings', {
+    // Create -> Confirm -> Cancel -> Repeated Cancel rejected
+    const cIn = futureDateISO(90);
+    const cOut = futureDateISO(92);
+    const bCreate = await apiFetch('/bookings', {
       method: 'POST',
       token: user1Token,
-      body: { hotelId, roomId, checkInDate: eIn, checkOutDate: eOut, guestsCount: 1 },
+      body: { hotelId, roomId: room1Id, checkInDate: cIn, checkOutDate: cOut, guestsCount: 1 },
     });
-    assert.equal(pending2.status, 201);
-    await Booking.updateOne(
-      { _id: pending2.data.data.booking.id },
-      { $set: { expiresAt: new Date(Date.now() - 60 * 1000) } }
-    );
-    const sweptCount = await bookingService.expireStalePendingBookings();
-    assert.ok(sweptCount >= 1);
+    const bId = bCreate.data.data.booking.id;
 
-    // Create -> Confirm -> Cancel (with payment refund)
-    const cIn = futureDateISO(50);
-    const cOut = futureDateISO(52);
-    const bRes = await apiFetch('/bookings', {
-      method: 'POST',
+    const conf = await apiFetch(`/bookings/${bId}/confirm`, { method: 'PATCH', token: user1Token });
+    assert.equal(conf.status, 200);
+    assert.equal(conf.data.data.booking.status, 'CONFIRMED');
+
+    const cancel1 = await apiFetch(`/bookings/${bId}/cancel`, {
+      method: 'PATCH',
       token: user1Token,
-      body: { hotelId, roomId, checkInDate: cIn, checkOutDate: cOut, guestsCount: 2 },
+      body: { reason: 'Flight rescheduled' },
     });
-    assert.equal(bRes.status, 201);
-    const bId = bRes.data.data.booking.id;
+    assert.equal(cancel1.status, 200);
+    assert.equal(cancel1.data.data.booking.status, 'CANCELLED');
 
-    const confRes = await apiFetch(`/bookings/${bId}/confirm`, {
+    const cancel2 = await apiFetch(`/bookings/${bId}/cancel`, {
       method: 'PATCH',
       token: user1Token,
     });
-    assert.equal(confRes.status, 200);
-    assert.equal(confRes.data.data.booking.status, 'confirmed');
+    assert.equal(cancel2.status, 409);
 
-    const cancelRes = await apiFetch(`/bookings/${bId}/cancel`, {
+    // Admin override with audit log
+    const adminOver = await apiFetch(`/bookings/${bId}/admin-override`, {
       method: 'PATCH',
-      token: user1Token,
-      body: { reason: 'Change of travel plans' },
+      token: adminToken,
+      body: { status: 'CONFIRMED', reason: 'VIP courtesy reinstatement' },
     });
-    assert.equal(cancelRes.status, 200);
-    assert.equal(cancelRes.data.data.booking.status, 'cancelled');
-
-    const paymentDoc = await Payment.findOne({ bookingId: bId });
-    assert.equal(paymentDoc.status, 'refunded');
-
-    // Inventory is released after cancellation
-    const availAfterCancel = await apiFetch(
-      `/bookings/availability?roomId=${roomId}&checkInDate=${cIn}&checkOutDate=${cOut}`
-    );
-    assert.equal(availAfterCancel.data.data.available, true);
+    assert.equal(adminOver.status, 200);
+    assert.equal(adminOver.data.data.booking.status, 'CONFIRMED');
+    assert.equal(adminOver.data.data.booking.auditLogs.length, 1);
+    assert.equal(adminOver.data.data.booking.auditLogs[0].action, 'ADMIN_STATUS_OVERRIDE');
   });
 });

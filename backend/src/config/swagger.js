@@ -53,6 +53,7 @@ const swaggerDefinition = {
     { name: 'Hotels', description: 'Public discovery, owner management, admin approval, and image lifecycle' },
     { name: 'Rooms', description: 'Hotel-scoped room inventory, status transitions, and room images' },
     { name: 'Bookings', description: 'Availability checks, transactional reservations, confirmation, and cancellation' },
+    { name: 'Payments', description: 'Razorpay order creation, signature verification, webhooks, and refunds' },
   ],
   components: {
     securitySchemes: {
@@ -203,8 +204,9 @@ const swaggerDefinition = {
           taxAmount: { type: 'number', example: 120 },
           totalAmount: { type: 'number', example: 1120 },
           currency: { type: 'string', enum: SUPPORTED_CURRENCIES, example: 'USD' },
-          status: { type: 'string', enum: BOOKING_STATUSES, example: 'pending' },
+          status: { type: 'string', enum: BOOKING_STATUSES, example: 'PENDING' },
           expiresAt: { type: 'string', format: 'date-time', nullable: true },
+          expiredAt: { type: 'string', format: 'date-time', nullable: true },
           createdAt: { type: 'string', format: 'date-time' },
         },
       },
@@ -730,7 +732,6 @@ const swaggerDefinition = {
                   checkInDate: { type: 'string', format: 'date', example: '2026-12-24' },
                   checkOutDate: { type: 'string', format: 'date', example: '2026-12-26' },
                   guestsCount: { type: 'integer', example: 2 },
-                  paymentMethod: { type: 'string', enum: PAYMENT_METHODS, example: 'card' },
                   specialRequests: { type: 'string' },
                 },
               },
@@ -748,6 +749,19 @@ const swaggerDefinition = {
     '/bookings/my': {
       get: {
         tags: ['Bookings'],
+        summary: 'Get authenticated user bookings',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'status', in: 'query', schema: { type: 'string', enum: BOOKING_STATUSES } },
+          { name: 'page', in: 'query', schema: { type: 'integer' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: { 200: { description: 'Paginated bookings' }, 401: errorResponses[401] },
+      },
+    },
+    '/bookings/history': {
+      get: {
+        tags: ['Bookings'],
         summary: 'Get authenticated user booking history',
         security: [{ bearerAuth: [] }],
         parameters: [
@@ -756,6 +770,34 @@ const swaggerDefinition = {
           { name: 'limit', in: 'query', schema: { type: 'integer' } },
         ],
         responses: { 200: { description: 'Paginated booking history' }, 401: errorResponses[401] },
+      },
+    },
+    '/bookings/admin/all': {
+      get: {
+        tags: ['Bookings'],
+        summary: 'List all platform bookings (Role: ADMIN)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'status', in: 'query', schema: { type: 'string', enum: BOOKING_STATUSES } },
+          { name: 'hotelId', in: 'query', schema: { type: 'string' } },
+          { name: 'page', in: 'query', schema: { type: 'integer' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: { 200: { description: 'All bookings with audit logs' }, 403: errorResponses[403] },
+      },
+    },
+    '/bookings/hotel/{hotelId}': {
+      get: {
+        tags: ['Bookings'],
+        summary: 'List bookings for a hotel (Role: owning HOTEL_OWNER or ADMIN)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'hotelId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'status', in: 'query', schema: { type: 'string', enum: BOOKING_STATUSES } },
+          { name: 'page', in: 'query', schema: { type: 'integer' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: { 200: { description: 'Hotel bookings' }, 403: errorResponses[403], 404: errorResponses[404] },
       },
     },
     '/bookings/reference/{reference}': {
@@ -776,10 +818,19 @@ const swaggerDefinition = {
         responses: { 200: { description: 'Booking fetched' }, 403: errorResponses[403], 404: errorResponses[404] },
       },
     },
+    '/bookings/{id}/status': {
+      get: {
+        tags: ['Bookings'],
+        summary: 'Get booking status and expiration details',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Booking status fetched' }, 403: errorResponses[403], 404: errorResponses[404] },
+      },
+    },
     '/bookings/{id}/confirm': {
       patch: {
         tags: ['Bookings'],
-        summary: 'Confirm a non-expired pending booking',
+        summary: 'Confirm a non-expired PENDING booking',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: { 200: { description: 'Booking confirmed' }, 403: errorResponses[403], 409: errorResponses[409] },
@@ -788,7 +839,7 @@ const swaggerDefinition = {
     '/bookings/{id}/cancel': {
       patch: {
         tags: ['Bookings'],
-        summary: 'Cancel an eligible pending or confirmed booking',
+        summary: 'Cancel an eligible PENDING or CONFIRMED booking',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         requestBody: {
@@ -802,6 +853,137 @@ const swaggerDefinition = {
           },
         },
         responses: { 200: { description: 'Booking cancelled' }, 403: errorResponses[403], 409: errorResponses[409] },
+      },
+    },
+    '/bookings/{id}/admin-override': {
+      patch: {
+        tags: ['Bookings'],
+        summary: 'Administrative booking status override with audit log (Role: ADMIN)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status', 'reason'],
+                properties: {
+                  status: { type: 'string', enum: ['CONFIRMED', 'CANCELLED', 'EXPIRED'] },
+                  reason: { type: 'string', example: 'Manual dispute resolution' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Override applied with audit log' }, 403: errorResponses[403], 404: errorResponses[404] },
+      },
+    },
+    '/payments/create-order': {
+      post: {
+        tags: ['Payments'],
+        summary: 'Create a Razorpay payment order for a PENDING booking',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'Idempotency-Key', in: 'header', required: false, schema: { type: 'string' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['bookingId'],
+                properties: {
+                  bookingId: { type: 'string' },
+                  method: { type: 'string', enum: PAYMENT_METHODS, example: 'card' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Order created' }, 200: { description: 'Idempotent replay' }, 409: errorResponses[409] },
+      },
+    },
+    '/payments/verify': {
+      post: {
+        tags: ['Payments'],
+        summary: 'Verify Razorpay payment signature and confirm booking inside transaction',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['razorpayOrderId', 'razorpayPaymentId', 'razorpaySignature'],
+                properties: {
+                  razorpayOrderId: { type: 'string' },
+                  razorpayPaymentId: { type: 'string' },
+                  razorpaySignature: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Payment verified and booking confirmed' }, 400: errorResponses[400], 409: errorResponses[409] },
+      },
+    },
+    '/payments/webhook': {
+      post: {
+        tags: ['Payments'],
+        summary: 'Razorpay webhook receiver (HMAC-SHA256 signature verified & deduplicated)',
+        responses: { 200: { description: 'Webhook processed' }, 401: errorResponses[401] },
+      },
+    },
+    '/payments/my-payments': {
+      get: {
+        tags: ['Payments'],
+        summary: 'Get authenticated user payment history',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'page', in: 'query', schema: { type: 'integer' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: { 200: { description: 'Paginated payments' }, 401: errorResponses[401] },
+      },
+    },
+    '/payments/{id}': {
+      get: {
+        tags: ['Payments'],
+        summary: 'Get payment details (Owner, Hotel Owner, or ADMIN)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Payment details' }, 403: errorResponses[403], 404: errorResponses[404] },
+      },
+    },
+    '/payments/{id}/refund': {
+      post: {
+        tags: ['Payments'],
+        summary: 'Initiate partial or full refund (Role: ADMIN or owning HOTEL_OWNER)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  amount: { type: 'number', example: 500 },
+                  reason: { type: 'string', example: 'Guest cancellation refund' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Refund processed' }, 403: errorResponses[403], 409: errorResponses[409] },
+      },
+      get: {
+        tags: ['Payments'],
+        summary: 'Get refund status and history for a payment',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Refund status' }, 403: errorResponses[403], 404: errorResponses[404] },
       },
     },
   },

@@ -23,6 +23,19 @@ const guestDetailsSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const auditLogSchema = new mongoose.Schema(
+  {
+    action: { type: String, required: true, trim: true },
+    actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    actorRole: { type: String, required: true },
+    previousStatus: { type: String },
+    newStatus: { type: String },
+    reason: { type: String, trim: true, maxlength: 300 },
+    timestamp: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const bookingSchema = new mongoose.Schema(
   {
     bookingReference: {
@@ -114,7 +127,7 @@ const bookingSchema = new mongoose.Schema(
         values: BOOKING_STATUSES,
         message: 'Invalid booking status',
       },
-      default: 'pending',
+      default: 'PENDING',
     },
     specialRequests: {
       type: String,
@@ -127,6 +140,9 @@ const bookingSchema = new mongoose.Schema(
     expiresAt: {
       type: Date,
     },
+    expiredAt: {
+      type: Date,
+    },
     cancelledAt: {
       type: Date,
     },
@@ -134,6 +150,10 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: [300, 'Cancellation reason cannot exceed 300 characters'],
+    },
+    auditLogs: {
+      type: [auditLogSchema],
+      default: [],
     },
   },
   {
@@ -151,7 +171,7 @@ bookingSchema.index(
 );
 bookingSchema.index(
   { expiresAt: 1 },
-  { partialFilterExpression: { status: 'pending' } }
+  { partialFilterExpression: { status: 'PENDING' } }
 );
 
 module.exports = mongoose.model('Booking', bookingSchema);

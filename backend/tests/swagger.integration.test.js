@@ -41,12 +41,21 @@ describe('Swagger / OpenAPI Documentation', () => {
       (sum, p) => sum + Object.keys(spec.paths[p]).length,
       0
     );
-    assert.equal(operationCount, 36);
+    assert.equal(operationCount, 48);
     assert.ok(spec.paths['/health']);
     assert.ok(spec.paths['/auth/login']);
     assert.ok(spec.paths['/users/me']);
     assert.ok(spec.paths['/hotels']);
     assert.ok(spec.paths['/hotels/{hotelId}/rooms']);
     assert.ok(spec.paths['/bookings']);
+    assert.ok(spec.paths['/bookings/history']);
+    assert.ok(spec.paths['/bookings/{id}/status']);
+    assert.ok(spec.paths['/bookings/hotel/{hotelId}']);
+    assert.ok(spec.paths['/bookings/admin/all']);
+    assert.ok(spec.paths['/bookings/{id}/admin-override']);
+    assert.ok(spec.paths['/payments/create-order']);
+    assert.ok(spec.paths['/payments/verify']);
+    assert.ok(spec.paths['/payments/webhook']);
+    assert.ok(spec.paths['/payments/{id}/refund']);
   });
 });

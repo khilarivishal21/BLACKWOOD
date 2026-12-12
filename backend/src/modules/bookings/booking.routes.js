@@ -1,5 +1,5 @@
 const express = require('express');
-const { authenticate } = require('../../middleware/auth.middleware');
+const { authenticate, authorize } = require('../../middleware/auth.middleware');
 const validateRequest = require('../../middleware/validateRequest');
 const bookingController = require('./booking.controller');
 const {
@@ -7,8 +7,11 @@ const {
   bookingReferenceParamValidation,
   availabilityValidation,
   createBookingValidation,
-  listMyBookingsValidation,
+  listBookingsValidation,
+  listHotelBookingsValidation,
+  listAdminBookingsValidation,
   cancelBookingValidation,
+  adminOverrideValidation,
 } = require('./booking.validation');
 
 const router = express.Router();
@@ -24,11 +27,23 @@ router.get(
 // Authenticated booking operations
 router.use(authenticate);
 
+router.get('/my', listBookingsValidation, validateRequest, bookingController.listMyBookings);
+router.get('/history', listBookingsValidation, validateRequest, bookingController.listMyBookings);
+
 router.get(
-  '/my',
-  listMyBookingsValidation,
+  '/admin/all',
+  authorize('ADMIN'),
+  listAdminBookingsValidation,
   validateRequest,
-  bookingController.listMyBookings
+  bookingController.listAdminBookings
+);
+
+router.get(
+  '/hotel/:hotelId',
+  authorize('HOTEL_OWNER', 'ADMIN'),
+  listHotelBookingsValidation,
+  validateRequest,
+  bookingController.listHotelBookings
 );
 
 router.get(
@@ -38,18 +53,15 @@ router.get(
   bookingController.getBookingByReference
 );
 
-router.post(
-  '/',
-  createBookingValidation,
-  validateRequest,
-  bookingController.createBooking
-);
+router.post('/', createBookingValidation, validateRequest, bookingController.createBooking);
+
+router.get('/:id', bookingIdParamValidation, validateRequest, bookingController.getBookingById);
 
 router.get(
-  '/:id',
+  '/:id/status',
   bookingIdParamValidation,
   validateRequest,
-  bookingController.getBookingById
+  bookingController.getBookingStatus
 );
 
 router.patch(
@@ -64,6 +76,14 @@ router.patch(
   cancelBookingValidation,
   validateRequest,
   bookingController.cancelBooking
+);
+
+router.patch(
+  '/:id/admin-override',
+  authorize('ADMIN'),
+  adminOverrideValidation,
+  validateRequest,
+  bookingController.adminOverrideBooking
 );
 
 module.exports = router;

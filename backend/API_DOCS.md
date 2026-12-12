@@ -174,8 +174,14 @@ Creates a `pending` booking with a 15-minute `expiresAt` hold inside a MongoDB A
 - **Body:** `{ hotelId, roomId, checkInDate, checkOutDate, guestsCount, guestDetails?: { fullName?, email?, phone? }, specialRequests?, paymentMethod?, idempotencyKey? }`
 - **Responses:** `201 Created` (or `200 OK` with `replayed: true` on idempotent replay) | `400 Bad Request` | `409 Conflict`
 
-### `GET /bookings/my` (`Authenticated`)
+### `GET /bookings/my` & `GET /bookings/history` (`Authenticated`)
 Returns paginated booking history for the authenticated user (`?status=&page=&limit=`).
+
+### `GET /bookings/hotel/:hotelId` (`HOTEL_OWNER` [own hotel] | `ADMIN`)
+Returns paginated bookings for the specified hotel.
+
+### `GET /bookings/admin/all` (`ADMIN`)
+Returns paginated bookings across all hotels with audit logs (`?status=&hotelId=&page=&limit=`).
 
 ### `GET /bookings/reference/:reference` (`Authenticated`)
 Returns a booking by `bookingReference` (booking owner, hotel owner, or `ADMIN`).
@@ -183,8 +189,41 @@ Returns a booking by `bookingReference` (booking owner, hotel owner, or `ADMIN`)
 ### `GET /bookings/:id` (`Authenticated`)
 Returns a booking by ID (booking owner, hotel owner, or `ADMIN`).
 
+### `GET /bookings/:id/status` (`Authenticated`)
+Returns booking status and expiration/cancellation timestamps (`PENDING`, `CONFIRMED`, `CANCELLED`, `EXPIRED`).
+
 ### `PATCH /bookings/:id/confirm` (`Authenticated`)
-Confirms a valid, non-expired `pending` booking and marks its pending payment as `paid`. Rejects expired holds with `409 Conflict`.
+Confirms a valid, non-expired `PENDING` booking. Rejects expired holds with `409 Conflict`.
 
 ### `PATCH /bookings/:id/cancel` (`Authenticated`)
-Cancels an eligible (`pending` or `confirmed`) booking, releases inventory, and refunds any `paid` payment.
+Cancels an eligible (`PENDING` or `CONFIRMED`) booking and releases inventory. Rejects `EXPIRED` or already `CANCELLED` bookings with `409 Conflict`.
+
+### `PATCH /bookings/:id/admin-override` (`ADMIN`)
+Overrides booking status (`CONFIRMED`, `CANCELLED`, `EXPIRED`) with a mandatory `reason` recorded in `auditLogs`.
+
+---
+
+## Payment Management & Razorpay Integration (`/payments`)
+
+**Environment Variables Required:** `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (configured in `backend/.env`).
+
+### `POST /payments/create-order` (`Authenticated`)
+Creates a Razorpay order for a `PENDING`/`CONFIRMED` booking using server-computed `booking.totalAmount`. Supports `Idempotency-Key`.
+
+### `POST /payments/verify` (`Authenticated`)
+Verifies Razorpay HMAC-SHA256 signature (`orderId|paymentId`), marks payment `PAID`, and confirms `PENDING` booking inside an ACID transaction. Late payments for `EXPIRED`/`CANCELLED` bookings are flagged `REFUND_PENDING` and return `409`.
+
+### `POST /payments/webhook` (Public, Signature-Verified)
+Processes Razorpay webhook events (`payment.captured`, `payment.failed`, `refund.processed`) using `x-razorpay-signature` and `x-razorpay-event-id` deduplication.
+
+### `GET /payments/my-payments` (`Authenticated`)
+Returns paginated payment history for the authenticated user.
+
+### `GET /payments/:id` (`Authenticated`)
+Returns payment details (payment owner, hotel owner, or `ADMIN`).
+
+### `POST /payments/:id/refund` (`ADMIN` | owning `HOTEL_OWNER`)
+Processes partial or full refund via Razorpay and synchronizes `Payment` (`PARTIALLY_REFUNDED` / `REFUNDED`) and `Booking` (`CANCELLED` on full refund).
+
+### `GET /payments/:id/refund` (`Authenticated`)
+Returns refund status and refund history for the payment.

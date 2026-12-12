@@ -16,6 +16,7 @@ const userRoutes = require('./modules/users/user.routes');
 const hotelRoutes = require('./modules/hotels/hotel.routes');
 const roomRoutes = require('./modules/rooms/room.routes');
 const bookingRoutes = require('./modules/bookings/booking.routes');
+const paymentRoutes = require('./modules/payments/payment.routes');
 
 const app = express();
 
@@ -28,7 +29,14 @@ app.use(
   })
 );
 app.use(cookieParser());
-app.use(express.json({ limit: '10kb' }));
+app.use(
+  express.json({
+    limit: '10kb',
+    verify: (req, _res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
 
@@ -74,6 +82,7 @@ app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/hotels/:hotelId/rooms', roomRoutes);
 app.use('/api/v1/hotels', hotelRoutes);
 app.use('/api/v1/bookings', bookingRoutes);
+app.use('/api/v1/payments', paymentRoutes);
 
 // 404 & centralized error handling
 app.use(notFound);

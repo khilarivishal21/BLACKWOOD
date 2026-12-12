@@ -28,6 +28,12 @@ const ROOM_TYPES = [
 const ROOM_STATUSES = ['AVAILABLE', 'MAINTENANCE', 'INACTIVE'];
 
 const BOOKING_STATUSES = [
+  'PENDING',
+  'CONFIRMED',
+  'CANCELLED',
+  'EXPIRED',
+  'CHECKED_IN',
+  'CHECKED_OUT',
   'pending',
   'confirmed',
   'checked_in',
@@ -35,11 +41,25 @@ const BOOKING_STATUSES = [
   'cancelled',
 ];
 
-const ACTIVE_BOOKING_STATUSES = ['pending', 'confirmed', 'checked_in'];
+const ACTIVE_BOOKING_STATUSES = [
+  'PENDING',
+  'CONFIRMED',
+  'CHECKED_IN',
+  'pending',
+  'confirmed',
+  'checked_in',
+];
 
 const PAYMENT_METHODS = ['card', 'upi', 'netbanking', 'wallet', 'pay_at_hotel'];
 
 const PAYMENT_STATUSES = [
+  'PENDING',
+  'PROCESSING',
+  'PAID',
+  'FAILED',
+  'REFUND_PENDING',
+  'REFUNDED',
+  'PARTIALLY_REFUNDED',
   'pending',
   'authorized',
   'paid',

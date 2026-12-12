@@ -1,8 +1,30 @@
 const { body, param, query } = require('express-validator');
-const { BOOKING_STATUSES, PAYMENT_METHODS } = require('../../utils/constants');
+const { BOOKING_STATUSES } = require('../../utils/constants');
+
+const protectedBookingFields = [
+  'userId',
+  'status',
+  'pricePerNightSnapshot',
+  'taxAmount',
+  'totalAmount',
+  'bookingReference',
+  'auditLogs',
+  'expiresAt',
+  'expiredAt',
+  'cancelledAt',
+];
+
+const blockProtectedFields = () =>
+  protectedBookingFields.map((field) =>
+    body(field).not().exists().withMessage(`Cannot set protected field: ${field}`)
+  );
 
 const bookingIdParamValidation = [
   param('id').isMongoId().withMessage('Valid booking ID is required'),
+];
+
+const hotelIdParamValidation = [
+  param('hotelId').isMongoId().withMessage('Valid hotelId is required'),
 ];
 
 const bookingReferenceParamValidation = [
@@ -22,6 +44,7 @@ const availabilityValidation = [
 ];
 
 const createBookingValidation = [
+  ...blockProtectedFields(),
   body('hotelId').isMongoId().withMessage('Valid hotelId is required'),
   body('roomId').isMongoId().withMessage('Valid roomId is required'),
   body('checkInDate').isISO8601().withMessage('Valid ISO checkInDate is required'),
@@ -34,10 +57,6 @@ const createBookingValidation = [
     .trim()
     .isLength({ max: 500 })
     .withMessage('Special requests cannot exceed 500 characters'),
-  body('paymentMethod')
-    .optional()
-    .isIn(PAYMENT_METHODS)
-    .withMessage(`paymentMethod must be one of: ${PAYMENT_METHODS.join(', ')}`),
   body('idempotencyKey')
     .optional()
     .trim()
@@ -62,13 +81,23 @@ const createBookingValidation = [
     .withMessage('Valid guest phone number is required'),
 ];
 
-const listMyBookingsValidation = [
+const listBookingsValidation = [
   query('page').optional().isInt({ min: 1 }).withMessage('Page must be >= 1'),
   query('limit').optional().isInt({ min: 1, max: 50 }).withMessage('Limit must be 1–50'),
   query('status')
     .optional()
     .isIn(BOOKING_STATUSES)
     .withMessage(`Status must be one of: ${BOOKING_STATUSES.join(', ')}`),
+];
+
+const listHotelBookingsValidation = [
+  ...hotelIdParamValidation,
+  ...listBookingsValidation,
+];
+
+const listAdminBookingsValidation = [
+  ...listBookingsValidation,
+  query('hotelId').optional().isMongoId().withMessage('Valid hotelId is required'),
 ];
 
 const cancelBookingValidation = [
@@ -80,11 +109,28 @@ const cancelBookingValidation = [
     .withMessage('Cancellation reason cannot exceed 300 characters'),
 ];
 
+const adminOverrideValidation = [
+  ...bookingIdParamValidation,
+  body('status')
+    .isIn(['CONFIRMED', 'CANCELLED', 'EXPIRED'])
+    .withMessage('Admin override status must be CONFIRMED, CANCELLED, or EXPIRED'),
+  body('reason')
+    .trim()
+    .notEmpty()
+    .withMessage('Audit reason is required for administrative booking override')
+    .isLength({ max: 300 })
+    .withMessage('Reason cannot exceed 300 characters'),
+];
+
 module.exports = {
   bookingIdParamValidation,
+  hotelIdParamValidation,
   bookingReferenceParamValidation,
   availabilityValidation,
   createBookingValidation,
-  listMyBookingsValidation,
+  listBookingsValidation,
+  listHotelBookingsValidation,
+  listAdminBookingsValidation,
   cancelBookingValidation,
+  adminOverrideValidation,
 };

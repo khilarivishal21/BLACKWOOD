@@ -28,6 +28,20 @@ const listMyBookings = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, 'Bookings fetched successfully', result));
 });
 
+const listHotelBookings = asyncHandler(async (req, res) => {
+  const result = await bookingService.listHotelBookings(
+    req.params.hotelId,
+    req.user,
+    req.query
+  );
+  res.status(200).json(new ApiResponse(200, 'Hotel bookings fetched successfully', result));
+});
+
+const listAdminBookings = asyncHandler(async (req, res) => {
+  const result = await bookingService.listAdminBookings(req.query);
+  res.status(200).json(new ApiResponse(200, 'All bookings fetched successfully', result));
+});
+
 const getBookingById = asyncHandler(async (req, res) => {
   const booking = await bookingService.getBookingById(req.params.id, req.user);
   res.status(200).json(new ApiResponse(200, 'Booking fetched successfully', { booking }));
@@ -36,6 +50,11 @@ const getBookingById = asyncHandler(async (req, res) => {
 const getBookingByReference = asyncHandler(async (req, res) => {
   const booking = await bookingService.getBookingByReference(req.params.reference, req.user);
   res.status(200).json(new ApiResponse(200, 'Booking fetched successfully', { booking }));
+});
+
+const getBookingStatus = asyncHandler(async (req, res) => {
+  const statusInfo = await bookingService.getBookingStatus(req.params.id, req.user);
+  res.status(200).json(new ApiResponse(200, 'Booking status fetched successfully', statusInfo));
 });
 
 const confirmBooking = asyncHandler(async (req, res) => {
@@ -52,12 +71,21 @@ const cancelBooking = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, 'Booking cancelled successfully', { booking }));
 });
 
+const adminOverrideBooking = asyncHandler(async (req, res) => {
+  const booking = await bookingService.adminOverrideBooking(req.params.id, req.user, req.body);
+  res.status(200).json(new ApiResponse(200, 'Booking status overridden with audit log', { booking }));
+});
+
 module.exports = {
   checkAvailability,
   createBooking,
   listMyBookings,
+  listHotelBookings,
+  listAdminBookings,
   getBookingById,
   getBookingByReference,
+  getBookingStatus,
   confirmBooking,
   cancelBooking,
+  adminOverrideBooking,
 };
