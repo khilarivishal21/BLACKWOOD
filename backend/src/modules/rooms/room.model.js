@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { ROOM_TYPES, SUPPORTED_CURRENCIES } = require('../../utils/constants');
+const { isValidImageUrl } = require('../../utils/validators');
 
 const roomSchema = new mongoose.Schema(
   {
@@ -74,6 +75,10 @@ const roomSchema = new mongoose.Schema(
     images: {
       type: [String],
       default: [],
+      validate: {
+        validator: (urls) => urls.every(isValidImageUrl),
+        message: 'All image URLs must be HTTPS or relative paths',
+      },
     },
     isActive: {
       type: Boolean,

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { isValidImageUrl } = require('../../utils/validators');
 
 const addressSchema = new mongoose.Schema(
   {
@@ -96,6 +97,10 @@ const hotelSchema = new mongoose.Schema(
     images: {
       type: [String],
       default: [],
+      validate: {
+        validator: (urls) => urls.every(isValidImageUrl),
+        message: 'All image URLs must be HTTPS or relative paths',
+      },
     },
     policies: {
       type: policiesSchema,
