@@ -133,6 +133,33 @@ Deletes a specific image by `{ publicId }` or `{ url }` (body or query) from sto
 
 ---
 
+## Room Management (`/hotels/:hotelId/rooms`)
+
+### `GET /hotels/:hotelId/rooms` (Public / Owner-aware)
+Lists rooms for a hotel. Public callers see only `AVAILABLE` rooms of `APPROVED` & active hotels; owning `HOTEL_OWNER` or `ADMIN` can view all statuses.
+
+- **Query Params:** `search`, `roomNumber`, `type` (`STANDARD`, `DELUXE`, `SUITE`, `EXECUTIVE`), `status` (`AVAILABLE`, `MAINTENANCE`, `INACTIVE`), `minPrice`, `maxPrice`, `amenities` (comma-separated), `sortBy` (`pricePerNight`, `createdAt`, `roomNumber`), `order` (`asc`, `desc`), `page`, `limit`.
+
+### `GET /hotels/:hotelId/rooms/:roomId` (Public / Owner-aware)
+Returns room details scoped strictly to `:hotelId` (cross-hotel requests return `404`).
+
+### `POST /hotels/:hotelId/rooms` (`HOTEL_OWNER` [owner only] | `ADMIN`)
+Creates a room under the hotel. Rejects duplicate `roomNumber` within the same hotel with `409 Conflict`.
+
+### `PATCH /hotels/:hotelId/rooms/:roomId` (`HOTEL_OWNER` [owner only] | `ADMIN`)
+Updates room details (blocks `hotelId` and `bookingLockVersion` modifications).
+
+### `PATCH /hotels/:hotelId/rooms/:roomId/status` (`HOTEL_OWNER` [owner only] | `ADMIN`)
+Transitions room status (`AVAILABLE` | `MAINTENANCE` | `INACTIVE`). Deactivation is blocked (`409`) if active bookings exist.
+
+### `DELETE /hotels/:hotelId/rooms/:roomId` (`HOTEL_OWNER` [owner only] | `ADMIN`)
+Soft-deactivates the room (`status: 'INACTIVE'`, `isActive: false`), blocked (`409`) if active bookings exist.
+
+### `POST /hotels/:hotelId/rooms/:roomId/images` & `DELETE /hotels/:hotelId/rooms/:roomId/images`
+Uploads or deletes room images via the storage abstraction (`hotels/<hotelId>/rooms/<roomId>`).
+
+---
+
 ## Booking Engine (`/bookings`)
 
 ### `GET /bookings/availability` (Public)

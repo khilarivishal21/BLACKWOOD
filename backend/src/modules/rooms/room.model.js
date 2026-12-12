@@ -1,6 +1,34 @@
 const mongoose = require('mongoose');
-const { ROOM_TYPES, SUPPORTED_CURRENCIES } = require('../../utils/constants');
+const {
+  ROOM_TYPES,
+  ROOM_STATUSES,
+  SUPPORTED_CURRENCIES,
+} = require('../../utils/constants');
 const { isValidImageUrl } = require('../../utils/validators');
+
+const roomImageAssetSchema = new mongoose.Schema(
+  {
+    url: {
+      type: String,
+      required: true,
+      validate: {
+        validator: isValidImageUrl,
+        message: 'Image URL must be HTTPS or a relative path',
+      },
+    },
+    publicId: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    provider: {
+      type: String,
+      enum: ['local', 'cloudinary'],
+      default: 'local',
+    },
+  },
+  { _id: false }
+);
 
 const roomSchema = new mongoose.Schema(
   {
@@ -17,9 +45,11 @@ const roomSchema = new mongoose.Schema(
     },
     title: {
       type: String,
-      required: [true, 'Room title is required'],
       trim: true,
       maxlength: [120, 'Room title cannot exceed 120 characters'],
+      default: function () {
+        return `${this.type || 'Room'} ${this.roomNumber || ''}`.trim();
+      },
     },
     type: {
       type: String,
@@ -58,10 +88,29 @@ const roomSchema = new mongoose.Schema(
         message: 'Maximum occupancy must be an integer',
       },
     },
+    bedCount: {
+      type: Number,
+      default: 1,
+      min: [1, 'Bed count must be at least 1'],
+      max: [10, 'Bed count cannot exceed 10'],
+      validate: {
+        validator: Number.isInteger,
+        message: 'Bed count must be an integer',
+      },
+    },
+    bedType: {
+      type: String,
+      trim: true,
+      default: 'King',
+    },
     bedConfiguration: {
       type: String,
-      required: [true, 'Bed configuration is required'],
       trim: true,
+      default: function () {
+        const count = this.bedCount || 1;
+        const type = this.bedType || 'King';
+        return `${count} ${type} Bed${count > 1 ? 's' : ''}`;
+      },
     },
     sizeSqFt: {
       type: Number,
@@ -83,6 +132,18 @@ const roomSchema = new mongoose.Schema(
         message: 'All image URLs must be HTTPS or relative paths',
       },
     },
+    imageAssets: {
+      type: [roomImageAssetSchema],
+      default: [],
+    },
+    status: {
+      type: String,
+      enum: {
+        values: ROOM_STATUSES,
+        message: 'Room status must be AVAILABLE, MAINTENANCE, or INACTIVE',
+      },
+      default: 'AVAILABLE',
+    },
     isActive: {
       type: Boolean,
       default: true,
@@ -102,5 +163,6 @@ const roomSchema = new mongoose.Schema(
 
 roomSchema.index({ hotelId: 1, roomNumber: 1 }, { unique: true });
 roomSchema.index({ hotelId: 1, isActive: 1, pricePerNight: 1 });
+roomSchema.index({ hotelId: 1, status: 1, type: 1, pricePerNight: 1 });
 
 module.exports = mongoose.model('Room', roomSchema);

@@ -13,7 +13,19 @@ const HOTEL_CATEGORIES = [
 
 const HOTEL_APPROVAL_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'];
 
-const ROOM_TYPES = ['standard', 'deluxe', 'suite', 'penthouse', 'villa'];
+const ROOM_TYPES = [
+  'STANDARD',
+  'DELUXE',
+  'SUITE',
+  'EXECUTIVE',
+  'standard',
+  'deluxe',
+  'suite',
+  'penthouse',
+  'villa',
+];
+
+const ROOM_STATUSES = ['AVAILABLE', 'MAINTENANCE', 'INACTIVE'];
 
 const BOOKING_STATUSES = [
   'pending',
@@ -42,6 +54,7 @@ module.exports = {
   HOTEL_CATEGORIES,
   HOTEL_APPROVAL_STATUSES,
   ROOM_TYPES,
+  ROOM_STATUSES,
   BOOKING_STATUSES,
   ACTIVE_BOOKING_STATUSES,
   PAYMENT_METHODS,
