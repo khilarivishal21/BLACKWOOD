@@ -17,6 +17,7 @@ const hotelRoutes = require('./modules/hotels/hotel.routes');
 const roomRoutes = require('./modules/rooms/room.routes');
 const bookingRoutes = require('./modules/bookings/booking.routes');
 const paymentRoutes = require('./modules/payments/payment.routes');
+const reviewRoutes = require('./modules/reviews/review.routes');
 
 const app = express();
 
@@ -83,6 +84,7 @@ app.use('/api/v1/hotels/:hotelId/rooms', roomRoutes);
 app.use('/api/v1/hotels', hotelRoutes);
 app.use('/api/v1/bookings', bookingRoutes);
 app.use('/api/v1/payments', paymentRoutes);
+app.use('/api/v1/reviews', reviewRoutes);
 
 // 404 & centralized error handling
 app.use(notFound);

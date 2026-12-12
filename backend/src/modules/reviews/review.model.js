@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { REVIEW_STATUSES } = require('../../utils/constants');
 
 const reviewSchema = new mongoose.Schema(
   {
@@ -40,6 +41,26 @@ const reviewSchema = new mongoose.Schema(
       minlength: [10, 'Review comment must be at least 10 characters'],
       maxlength: [1000, 'Review comment cannot exceed 1000 characters'],
     },
+    status: {
+      type: String,
+      enum: {
+        values: REVIEW_STATUSES,
+        message: 'Review status must be PENDING, APPROVED, or REJECTED',
+      },
+      default: 'PENDING',
+    },
+    moderatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    moderatedAt: {
+      type: Date,
+    },
+    moderationReason: {
+      type: String,
+      trim: true,
+      maxlength: [300, 'Moderation reason cannot exceed 300 characters'],
+    },
     isVisible: {
       type: Boolean,
       default: true,
@@ -52,5 +73,9 @@ const reviewSchema = new mongoose.Schema(
 );
 
 reviewSchema.index({ hotelId: 1, isVisible: 1, createdAt: -1 });
+reviewSchema.index({ hotelId: 1, status: 1, isVisible: 1, createdAt: -1 });
+reviewSchema.index({ hotelId: 1, status: 1, isVisible: 1, rating: -1 });
+reviewSchema.index({ userId: 1, createdAt: -1 });
+reviewSchema.index({ status: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Review', reviewSchema);

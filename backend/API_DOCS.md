@@ -227,3 +227,36 @@ Processes partial or full refund via Razorpay and synchronizes `Payment` (`PARTI
 
 ### `GET /payments/:id/refund` (`Authenticated`)
 Returns refund status and refund history for the payment.
+
+---
+
+## Reviews & Ratings (`/reviews`)
+
+**Database Indexes:** `{ bookingId: 1 }` (unique), `{ hotelId: 1, status: 1, isVisible: 1, createdAt: -1 }`, `{ hotelId: 1, status: 1, isVisible: 1, rating: -1 }`, `{ userId: 1, createdAt: -1 }`, `{ status: 1, createdAt: -1 }`.
+
+### `POST /reviews` (`Authenticated`)
+Submits a review (`PENDING` moderation) for a completed booking (`CHECKED_OUT`, or `CONFIRMED` past `checkOutDate`). Rejects pending/cancelled/incomplete bookings (`409`), duplicate booking reviews (`409`), and hotel owners reviewing their own properties (`403`).
+
+### `GET /reviews/hotel/:hotelId` (Public)
+Lists `APPROVED` & visible reviews for a hotel with pagination (`page`, `limit`) and sorting (`sortBy=newest|oldest|highest_rating`).
+
+### `GET /reviews/hotel/:hotelId/summary` (Public)
+Returns `averageRating`, `totalReviews`, and 1–5 star `distribution` computed via MongoDB aggregation.
+
+### `GET /reviews/my-reviews` (`Authenticated`)
+Returns paginated reviews authored by the logged-in user.
+
+### `GET /reviews/:id` (Public / Author-Admin)
+Returns a single review (public if `APPROVED`; author or `ADMIN` otherwise).
+
+### `PATCH /reviews/:id` (`Authenticated`, Author only)
+Updates rating, title, or comment and recalculates hotel ratings if `APPROVED`.
+
+### `DELETE /reviews/:id` (`Authenticated`, Author or `ADMIN`)
+Deletes a review and recalculates hotel ratings inside a transaction.
+
+### `GET /reviews/admin/pending` (`ADMIN`)
+Lists reviews awaiting moderation (`PENDING`).
+
+### `PATCH /reviews/admin/:id/moderate` (`ADMIN`)
+Approves (`APPROVED`) or rejects (`REJECTED` with `reason`) a review and recalculates `Hotel.averageRating` & `Hotel.totalReviews`.

@@ -54,6 +54,7 @@ const swaggerDefinition = {
     { name: 'Rooms', description: 'Hotel-scoped room inventory, status transitions, and room images' },
     { name: 'Bookings', description: 'Availability checks, transactional reservations, confirmation, and cancellation' },
     { name: 'Payments', description: 'Razorpay order creation, signature verification, webhooks, and refunds' },
+    { name: 'Reviews', description: 'Verified stay reviews, rating aggregation, and admin moderation' },
   ],
   components: {
     securitySchemes: {
@@ -984,6 +985,118 @@ const swaggerDefinition = {
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: { 200: { description: 'Refund status' }, 403: errorResponses[403], 404: errorResponses[404] },
+      },
+    },
+    '/reviews': {
+      post: {
+        tags: ['Reviews'],
+        summary: 'Submit a hotel review for a completed stay (default status: PENDING)',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['bookingId', 'rating', 'comment'],
+                properties: {
+                  bookingId: { type: 'string' },
+                  rating: { type: 'integer', minimum: 1, maximum: 5, example: 5 },
+                  title: { type: 'string', example: 'Unforgettable stay' },
+                  comment: { type: 'string', example: 'Impeccable butler service and serene ocean views.' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Review submitted (PENDING)' }, 403: errorResponses[403], 409: errorResponses[409] },
+      },
+    },
+    '/reviews/my-reviews': {
+      get: {
+        tags: ['Reviews'],
+        summary: 'Get authenticated user reviews',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'page', in: 'query', schema: { type: 'integer' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: { 200: { description: 'Paginated user reviews' }, 401: errorResponses[401] },
+      },
+    },
+    '/reviews/hotel/{hotelId}': {
+      get: {
+        tags: ['Reviews'],
+        summary: 'Get approved reviews for a hotel (Public)',
+        parameters: [
+          { name: 'hotelId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'sortBy', in: 'query', schema: { type: 'string', enum: ['newest', 'oldest', 'highest_rating'] } },
+          { name: 'page', in: 'query', schema: { type: 'integer' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: { 200: { description: 'Paginated approved reviews' }, 404: errorResponses[404] },
+      },
+    },
+    '/reviews/hotel/{hotelId}/summary': {
+      get: {
+        tags: ['Reviews'],
+        summary: 'Get hotel average rating, total count, and 1-5 star distribution',
+        parameters: [{ name: 'hotelId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Rating summary' }, 404: errorResponses[404] },
+      },
+    },
+    '/reviews/admin/pending': {
+      get: {
+        tags: ['Reviews'],
+        summary: 'List pending reviews for moderation (Role: ADMIN)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Pending reviews' }, 403: errorResponses[403] },
+      },
+    },
+    '/reviews/admin/{id}/moderate': {
+      patch: {
+        tags: ['Reviews'],
+        summary: 'Approve or reject a review and recalculate hotel rating (Role: ADMIN)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status'],
+                properties: {
+                  status: { type: 'string', enum: ['APPROVED', 'REJECTED'] },
+                  reason: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Review moderated' }, 403: errorResponses[403], 404: errorResponses[404] },
+      },
+    },
+    '/reviews/{id}': {
+      get: {
+        tags: ['Reviews'],
+        summary: 'Get single review (Public if APPROVED; Author/Admin otherwise)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Review details' }, 404: errorResponses[404] },
+      },
+      patch: {
+        tags: ['Reviews'],
+        summary: 'Update own review and recalculate hotel rating',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Review updated' }, 403: errorResponses[403], 404: errorResponses[404] },
+      },
+      delete: {
+        tags: ['Reviews'],
+        summary: 'Delete review (Author or ADMIN) and recalculate hotel rating',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Review deleted' }, 403: errorResponses[403], 404: errorResponses[404] },
       },
     },
   },
