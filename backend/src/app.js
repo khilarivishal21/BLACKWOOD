@@ -12,6 +12,7 @@ const errorHandler = require('./middleware/errorHandler');
 const authRoutes = require('./modules/auth/auth.routes');
 const userRoutes = require('./modules/users/user.routes');
 const hotelRoutes = require('./modules/hotels/hotel.routes');
+const bookingRoutes = require('./modules/bookings/booking.routes');
 
 const app = express();
 
@@ -51,6 +52,7 @@ app.get('/api/v1/health', (_req, res) => {
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/hotels', hotelRoutes);
+app.use('/api/v1/bookings', bookingRoutes);
 
 // 404 & centralized error handling
 app.use(notFound);

@@ -130,3 +130,34 @@ Replaces a specific image (`targetPublicId` or `targetUrl` in form-data) or repl
 
 ### `DELETE /hotels/:id/images` (`HOTEL_OWNER` [owner only] | `ADMIN`)
 Deletes a specific image by `{ publicId }` or `{ url }` (body or query) from storage and removes it from `images` and `imageAssets`.
+
+---
+
+## Booking Engine (`/bookings`)
+
+### `GET /bookings/availability` (Public)
+Checks half-open `[checkInDate, checkOutDate)` availability for a room and returns server-computed pricing.
+
+- **Query Params:** `roomId` (required), `hotelId` (optional), `checkInDate` (ISO-8601), `checkOutDate` (ISO-8601)
+- **Response (`200 OK`):** `{ available, hotelId, roomId, checkInDate, checkOutDate, nights, pricePerNight, currency, subtotal, taxAmount, totalAmount }`
+
+### `POST /bookings` (`Authenticated`)
+Creates a `pending` booking with a 15-minute `expiresAt` hold inside a MongoDB ACID transaction (`Room.bookingLockVersion` lock + overlap check). Supports `Idempotency-Key` header or `idempotencyKey` body field.
+
+- **Body:** `{ hotelId, roomId, checkInDate, checkOutDate, guestsCount, guestDetails?: { fullName?, email?, phone? }, specialRequests?, paymentMethod?, idempotencyKey? }`
+- **Responses:** `201 Created` (or `200 OK` with `replayed: true` on idempotent replay) | `400 Bad Request` | `409 Conflict`
+
+### `GET /bookings/my` (`Authenticated`)
+Returns paginated booking history for the authenticated user (`?status=&page=&limit=`).
+
+### `GET /bookings/reference/:reference` (`Authenticated`)
+Returns a booking by `bookingReference` (booking owner, hotel owner, or `ADMIN`).
+
+### `GET /bookings/:id` (`Authenticated`)
+Returns a booking by ID (booking owner, hotel owner, or `ADMIN`).
+
+### `PATCH /bookings/:id/confirm` (`Authenticated`)
+Confirms a valid, non-expired `pending` booking and marks its pending payment as `paid`. Rejects expired holds with `409 Conflict`.
+
+### `PATCH /bookings/:id/cancel` (`Authenticated`)
+Cancels an eligible (`pending` or `confirmed`) booking, releases inventory, and refunds any `paid` payment.

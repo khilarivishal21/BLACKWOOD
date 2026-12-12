@@ -1,6 +1,28 @@
 const mongoose = require('mongoose');
 const { BOOKING_STATUSES, SUPPORTED_CURRENCIES } = require('../../utils/constants');
 
+const guestDetailsSchema = new mongoose.Schema(
+  {
+    fullName: {
+      type: String,
+      trim: true,
+      maxlength: [80, 'Guest name cannot exceed 80 characters'],
+    },
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Valid guest email is required'],
+    },
+    phone: {
+      type: String,
+      trim: true,
+      match: [/^\+?[0-9\s-]{7,20}$/, 'Valid guest phone number is required'],
+    },
+  },
+  { _id: false }
+);
+
 const bookingSchema = new mongoose.Schema(
   {
     bookingReference: {
@@ -98,6 +120,9 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: [500, 'Special requests cannot exceed 500 characters'],
+    },
+    guestDetails: {
+      type: guestDetailsSchema,
     },
     expiresAt: {
       type: Date,
