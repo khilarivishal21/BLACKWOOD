@@ -2,6 +2,17 @@ const SUPPORTED_CURRENCIES = ['USD', 'INR', 'EUR', 'GBP'];
 
 const USER_ROLES = ['USER', 'HOTEL_OWNER', 'ADMIN'];
 
+const HOTEL_CATEGORIES = [
+  'LUXURY',
+  'BOUTIQUE',
+  'RESORT',
+  'HERITAGE',
+  'BUSINESS',
+  'VILLA',
+];
+
+const HOTEL_APPROVAL_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'];
+
 const ROOM_TYPES = ['standard', 'deluxe', 'suite', 'penthouse', 'villa'];
 
 const BOOKING_STATUSES = [
@@ -28,6 +39,8 @@ const PAYMENT_STATUSES = [
 module.exports = {
   SUPPORTED_CURRENCIES,
   USER_ROLES,
+  HOTEL_CATEGORIES,
+  HOTEL_APPROVAL_STATUSES,
   ROOM_TYPES,
   BOOKING_STATUSES,
   ACTIVE_BOOKING_STATUSES,

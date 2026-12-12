@@ -85,3 +85,48 @@ Changes the authenticated user's password and revokes active refresh tokens.
 - `USER` (default)
 - `HOTEL_OWNER`
 - `ADMIN`
+
+---
+
+## Hotel Management (`/hotels`)
+
+### `GET /hotels` (Public)
+Lists `APPROVED` and `isActive: true` hotels with search, filtering, sorting, and pagination.
+
+- **Query Params:** `search`, `city`, `country`, `category` (`LUXURY`, `BOUTIQUE`, `RESORT`, `HERITAGE`, `BUSINESS`, `VILLA`), `amenities` (comma-separated), `minRating` (`1`–`5`), `sortBy` (`starRating`, `averageRating`, `createdAt`, `name`), `order` (`asc`, `desc`), `page`, `limit` (`1`–`50`).
+- **Response (`200 OK`):** `{ items: [...], pagination: { page, limit, total, totalPages } }`
+
+### `GET /hotels/:id`
+Returns hotel details. Publicly accessible when `APPROVED` and active; `PENDING`/`REJECTED`/inactive hotels are only visible to the owning `HOTEL_OWNER` or `ADMIN`.
+
+### `POST /hotels` (`HOTEL_OWNER`)
+Registers a new hotel (`approvalStatus: 'PENDING'`, `ownerId` derived from authenticated JWT).
+
+- **Body:** `{ name, description, category?, address: { street, city, state?, country, postalCode? }, latitude?, longitude?, contactNumber?, email?, starRating, amenities?, facilities?, images?, policies?: { checkInTime, checkOutTime } }`
+- **Responses:** `201 Created` | `400 Bad Request` | `403 Forbidden`
+
+### `GET /hotels/owner/me` (`HOTEL_OWNER`)
+Lists all hotels owned by the authenticated `HOTEL_OWNER`.
+
+### `GET /hotels/admin/all` (`ADMIN`)
+Lists all hotels across all owners and approval statuses (`?approvalStatus=&isActive=&page=&limit=`).
+
+### `PATCH /hotels/:id` (`HOTEL_OWNER` [owner only] | `ADMIN`)
+Updates hotel details. Protected fields (`ownerId`, `approvalStatus`, `approvedBy`, `approvedAt`, `rejectionReason`, `averageRating`, `totalReviews`) are rejected with `400`.
+
+### `DELETE /hotels/:id` (`HOTEL_OWNER` [owner only] | `ADMIN`)
+Soft-deactivates the hotel (`isActive: false`).
+
+### `PATCH /hotels/:id/approval` (`ADMIN`)
+Approves or rejects a hotel.
+
+- **Body:** `{ status: 'APPROVED' | 'REJECTED', rejectionReason? }` (`rejectionReason` required when `REJECTED`)
+
+### `POST /hotels/:id/images` (`HOTEL_OWNER` [owner only] | `ADMIN`)
+Uploads up to 5 images (`multipart/form-data`, field `images`, JPEG/PNG/WEBP, max 5 MB each) to `blackwood/hotels/<hotelId>` (Cloudinary) or `/uploads/hotels/<hotelId>/` (local), saving `url` in `images` and `{ url, publicId, provider }` in `imageAssets`.
+
+### `PUT /hotels/:id/images` (`HOTEL_OWNER` [owner only] | `ADMIN`)
+Replaces a specific image (`targetPublicId` or `targetUrl` in form-data) or replaces all hotel images, deleting the replaced assets from storage.
+
+### `DELETE /hotels/:id/images` (`HOTEL_OWNER` [owner only] | `ADMIN`)
+Deletes a specific image by `{ publicId }` or `{ url }` (body or query) from storage and removes it from `images` and `imageAssets`.

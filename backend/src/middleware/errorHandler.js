@@ -1,6 +1,14 @@
 const env = require('../config/env');
 
 const normalizeMongooseError = (err) => {
+  if (err.name === 'MulterError') {
+    return {
+      statusCode: 400,
+      message: `Upload error: ${err.message}`,
+      errors: [],
+    };
+  }
+
   if (err.name === 'ValidationError') {
     const errors = Object.values(err.errors || {}).map((e) => ({
       field: e.path,

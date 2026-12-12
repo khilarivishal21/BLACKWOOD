@@ -1,3 +1,4 @@
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -10,6 +11,7 @@ const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 const authRoutes = require('./modules/auth/auth.routes');
 const userRoutes = require('./modules/users/user.routes');
+const hotelRoutes = require('./modules/hotels/hotel.routes');
 
 const app = express();
 
@@ -24,6 +26,7 @@ app.use(
 app.use(cookieParser());
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true }));
+app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
 
 if (env.nodeEnv === 'development') {
   app.use(morgan('dev'));
@@ -44,9 +47,10 @@ app.get('/api/v1/health', (_req, res) => {
   res.status(200).json(new ApiResponse(200, 'BLACKWOOD API is operational', payload));
 });
 
-// Phase 4: Auth & User Profile routes
+// Phase 4 & Phase 5 routes
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/users', userRoutes);
+app.use('/api/v1/hotels', hotelRoutes);
 
 // 404 & centralized error handling
 app.use(notFound);

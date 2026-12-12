@@ -70,7 +70,10 @@ const roomSchema = new mongoose.Schema(
     amenities: {
       type: [String],
       default: [],
-      set: (items) => items.map((item) => item.trim()).filter(Boolean),
+      set: (items) =>
+        Array.isArray(items)
+          ? items.map((item) => (typeof item === 'string' ? item.trim() : item)).filter(Boolean)
+          : [],
     },
     images: {
       type: [String],

@@ -17,6 +17,12 @@ const env = {
     (process.env.JWT_SECRET ? `${process.env.JWT_SECRET}_refresh` : ''),
   jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   passwordResetExpiresMinutes: parseInt(process.env.PASSWORD_RESET_EXPIRES_MINUTES, 10) || 15,
+  storageProvider: process.env.STORAGE_PROVIDER || 'local',
+  cloudinary: {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+    apiKey: process.env.CLOUDINARY_API_KEY || '',
+    apiSecret: process.env.CLOUDINARY_API_SECRET || '',
+  },
 };
 
 module.exports = env;

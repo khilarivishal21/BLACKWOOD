@@ -1,4 +1,8 @@
 const mongoose = require('mongoose');
+const {
+  HOTEL_CATEGORIES,
+  HOTEL_APPROVAL_STATUSES,
+} = require('../../utils/constants');
 const { isValidImageUrl } = require('../../utils/validators');
 
 const addressSchema = new mongoose.Schema(
@@ -51,8 +55,61 @@ const policiesSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const imageAssetSchema = new mongoose.Schema(
+  {
+    url: {
+      type: String,
+      required: true,
+      validate: {
+        validator: isValidImageUrl,
+        message: 'Image URL must be HTTPS or a relative path',
+      },
+    },
+    publicId: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    provider: {
+      type: String,
+      enum: ['local', 'cloudinary'],
+      default: 'local',
+    },
+  },
+  { _id: false }
+);
+
+const locationSchema = new mongoose.Schema(
+  {
+    type: {
+      type: String,
+      enum: ['Point'],
+      default: 'Point',
+    },
+    coordinates: {
+      type: [Number], // [longitude, latitude]
+      validate: {
+        validator: (coords) =>
+          !coords ||
+          coords.length === 0 ||
+          (coords.length === 2 &&
+            coords[0] >= -180 &&
+            coords[0] <= 180 &&
+            coords[1] >= -90 &&
+            coords[1] <= 90),
+        message: 'Location coordinates must be [longitude, latitude]',
+      },
+    },
+  },
+  { _id: false }
+);
+
 const hotelSchema = new mongoose.Schema(
   {
+    ownerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
     name: {
       type: String,
       required: [true, 'Hotel name is required'],
@@ -75,9 +132,31 @@ const hotelSchema = new mongoose.Schema(
       minlength: [20, 'Description must be at least 20 characters'],
       maxlength: [2000, 'Description cannot exceed 2000 characters'],
     },
+    category: {
+      type: String,
+      enum: {
+        values: HOTEL_CATEGORIES,
+        message: 'Invalid hotel category',
+      },
+      default: 'LUXURY',
+    },
     address: {
       type: addressSchema,
       required: [true, 'Hotel address is required'],
+    },
+    location: {
+      type: locationSchema,
+    },
+    contactNumber: {
+      type: String,
+      trim: true,
+      match: [/^\+?[0-9\s-]{7,20}$/, 'Please provide a valid contact number'],
+    },
+    email: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please provide a valid hotel email'],
     },
     starRating: {
       type: Number,
@@ -92,7 +171,18 @@ const hotelSchema = new mongoose.Schema(
     amenities: {
       type: [String],
       default: [],
-      set: (items) => items.map((item) => item.trim()).filter(Boolean),
+      set: (items) =>
+        Array.isArray(items)
+          ? items.map((item) => (typeof item === 'string' ? item.trim() : item)).filter(Boolean)
+          : [],
+    },
+    facilities: {
+      type: [String],
+      default: [],
+      set: (items) =>
+        Array.isArray(items)
+          ? items.map((item) => (typeof item === 'string' ? item.trim() : item)).filter(Boolean)
+          : [],
     },
     images: {
       type: [String],
@@ -101,6 +191,10 @@ const hotelSchema = new mongoose.Schema(
         validator: (urls) => urls.every(isValidImageUrl),
         message: 'All image URLs must be HTTPS or relative paths',
       },
+    },
+    imageAssets: {
+      type: [imageAssetSchema],
+      default: [],
     },
     policies: {
       type: policiesSchema,
@@ -117,6 +211,26 @@ const hotelSchema = new mongoose.Schema(
       default: 0,
       min: [0, 'Total reviews cannot be negative'],
     },
+    approvalStatus: {
+      type: String,
+      enum: {
+        values: HOTEL_APPROVAL_STATUSES,
+        message: 'Approval status must be PENDING, APPROVED, or REJECTED',
+      },
+      default: 'PENDING',
+    },
+    approvedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    approvedAt: {
+      type: Date,
+    },
+    rejectionReason: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'Rejection reason cannot exceed 500 characters'],
+    },
     isActive: {
       type: Boolean,
       default: true,
@@ -129,6 +243,9 @@ const hotelSchema = new mongoose.Schema(
 );
 
 hotelSchema.index({ 'address.city': 1, isActive: 1, starRating: -1 });
+hotelSchema.index({ approvalStatus: 1, isActive: 1, category: 1, starRating: -1 });
+hotelSchema.index({ ownerId: 1, createdAt: -1 });
+hotelSchema.index({ location: '2dsphere' }, { sparse: true });
 hotelSchema.index({
   name: 'text',
   'address.city': 'text',

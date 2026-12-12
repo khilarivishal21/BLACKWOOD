@@ -68,7 +68,16 @@ const authorize = (...allowedRoles) => (req, _res, next) => {
   return next();
 };
 
+const optionalAuthenticate = async (req, _res, next) => {
+  const token = extractBearerToken(req);
+  if (!token) {
+    return next();
+  }
+  return authenticate(req, _res, next);
+};
+
 module.exports = {
   authenticate,
+  optionalAuthenticate,
   authorize,
 };
