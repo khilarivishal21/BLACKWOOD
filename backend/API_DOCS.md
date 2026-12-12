@@ -260,3 +260,27 @@ Lists reviews awaiting moderation (`PENDING`).
 
 ### `PATCH /reviews/admin/:id/moderate` (`ADMIN`)
 Approves (`APPROVED`) or rejects (`REJECTED` with `reason`) a review and recalculates `Hotel.averageRating` & `Hotel.totalReviews`.
+
+---
+
+## Search & Availability (`/search`)
+
+Public endpoints protected by `searchRateLimiter` (120 requests / 15 min) and NoSQL-safe input validation.
+
+### `GET /search/hotels`
+Searches `APPROVED` & active hotels with real-time `[checkIn, checkOut)` room availability, guest capacity (`adults + children`), room quantity (`rooms`), multi-filter support (`city`, `q`, `location`, `category`, `amenities`, `roomType`, `minPrice`, `maxPrice`, `rating`, `starRating`), sorting (`price_asc`, `price_desc`, `rating`, `popular`, `newest`, `recommended`), and pagination (`page`, `limit <= 50`).
+
+### `GET /search/hotels/:hotelId`
+Returns public hotel details alongside real-time room availability breakdown.
+
+### `GET /search/availability`
+Evaluates available rooms, available quantities per room type, and unavailable room types for `hotelId` and `[checkIn, checkOut)`. Search results are advisory; `POST /bookings` always re-validates inside an ACID transaction.
+
+### `GET /search/filters`
+Returns cached (5-min TTL) filter metadata (`categories`, `roomTypes`, `cities`, `amenities`, `priceRange`).
+
+### `GET /search/popular-destinations`
+Returns cached (5-min TTL) top destinations aggregated from approved active hotels.
+
+### `GET /search/suggestions?q=...`
+Returns matching city and hotel autocomplete suggestions.

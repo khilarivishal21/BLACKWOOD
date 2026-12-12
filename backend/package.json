@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "node --test tests/models.validation.test.js tests/booking.unit.test.js"
+    "test": "node --test tests/models.validation.test.js tests/booking.unit.test.js tests/search.unit.test.js"
   },
   "keywords": [],
   "author": "",

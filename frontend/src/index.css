@@ -3,6 +3,7 @@
 @theme {
   --color-charcoal: #0F0F10;
   --color-charcoal-light: #18181B;
+  --color-charcoal-border: #27272A;
   --color-ivory: #F8F6F2;
   --color-ivory-muted: #D6D1C7;
   --color-gold: #C6A463;
@@ -11,8 +12,16 @@
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   font-family: var(--font-sans);
   background-color: var(--color-charcoal);
   color: var(--color-ivory);
+}
+
+.font-serif-display {
+  font-family: var(--font-serif);
 }

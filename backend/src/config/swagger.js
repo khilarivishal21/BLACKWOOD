@@ -55,6 +55,8 @@ const swaggerDefinition = {
     { name: 'Bookings', description: 'Availability checks, transactional reservations, confirmation, and cancellation' },
     { name: 'Payments', description: 'Razorpay order creation, signature verification, webhooks, and refunds' },
     { name: 'Reviews', description: 'Verified stay reviews, rating aggregation, and admin moderation' },
+    { name: 'Search & Availability', description: 'Public hotel discovery, real-time date availability, filters, and suggestions' },
+    { name: 'Admin', description: 'Platform overview, analytics, user/hotel/payment/review administration' },
   ],
   components: {
     securitySchemes: {
@@ -1097,6 +1099,131 @@ const swaggerDefinition = {
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: { 200: { description: 'Review deleted' }, 403: errorResponses[403], 404: errorResponses[404] },
+      },
+    },
+    '/search/hotels': {
+      get: {
+        tags: ['Search & Availability'],
+        summary: 'Search hotels with real-time date availability, filtering, sorting, and pagination',
+        parameters: [
+          { name: 'city', in: 'query', schema: { type: 'string' } },
+          { name: 'q', in: 'query', schema: { type: 'string' } },
+          { name: 'location', in: 'query', schema: { type: 'string' } },
+          { name: 'category', in: 'query', schema: { type: 'string', enum: HOTEL_CATEGORIES } },
+          { name: 'amenities', in: 'query', schema: { type: 'string' } },
+          { name: 'roomType', in: 'query', schema: { type: 'string', enum: ROOM_TYPES } },
+          { name: 'minPrice', in: 'query', schema: { type: 'number' } },
+          { name: 'maxPrice', in: 'query', schema: { type: 'number' } },
+          { name: 'rating', in: 'query', schema: { type: 'number', minimum: 1, maximum: 5 } },
+          { name: 'checkIn', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'checkOut', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'adults', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'children', in: 'query', schema: { type: 'integer', default: 0 } },
+          { name: 'rooms', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'sort', in: 'query', schema: { type: 'string', enum: ['price_asc', 'price_desc', 'rating', 'popular', 'newest', 'recommended'] } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 10 } },
+        ],
+        responses: { 200: { description: 'Structured hotel search results' }, 400: errorResponses[400] },
+      },
+    },
+    '/search/hotels/{hotelId}': {
+      get: {
+        tags: ['Search & Availability'],
+        summary: 'Get hotel details and real-time room availability breakdown',
+        parameters: [
+          { name: 'hotelId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'checkIn', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'checkOut', in: 'query', schema: { type: 'string', format: 'date' } },
+        ],
+        responses: { 200: { description: 'Hotel and availability details' }, 404: errorResponses[404] },
+      },
+    },
+    '/search/availability': {
+      get: {
+        tags: ['Search & Availability'],
+        summary: 'Check hotel room availability and quantities for [checkIn, checkOut)',
+        parameters: [
+          { name: 'hotelId', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'checkIn', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+          { name: 'checkOut', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+          { name: 'adults', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'children', in: 'query', schema: { type: 'integer', default: 0 } },
+          { name: 'rooms', in: 'query', schema: { type: 'integer', default: 1 } },
+        ],
+        responses: { 200: { description: 'Room availability breakdown' }, 400: errorResponses[400], 404: errorResponses[404] },
+      },
+    },
+    '/search/filters': {
+      get: {
+        tags: ['Search & Availability'],
+        summary: 'Get cached search filter metadata (categories, roomTypes, cities, amenities, priceRange)',
+        responses: { 200: { description: 'Filter metadata' } },
+      },
+    },
+    '/search/popular-destinations': {
+      get: {
+        tags: ['Search & Availability'],
+        summary: 'Get top destinations aggregated from approved active hotels',
+        responses: { 200: { description: 'Popular destinations' } },
+      },
+    },
+    '/search/suggestions': {
+      get: {
+        tags: ['Search & Availability'],
+        summary: 'Get autocomplete suggestions for cities and hotels',
+        parameters: [{ name: 'q', in: 'query', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Matching cities and hotels' }, 400: errorResponses[400] },
+      },
+    },
+    '/admin/overview': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Platform KPIs and chart analytics (Role: ADMIN)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Overview and analytics' }, 403: errorResponses[403] },
+      },
+    },
+    '/admin/users': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List/search/filter registered users (Role: ADMIN)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Paginated users' }, 403: errorResponses[403] },
+      },
+    },
+    '/admin/users/{id}/status': {
+      patch: {
+        tags: ['Admin'],
+        summary: 'Activate or deactivate a user account (Role: ADMIN)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'User status updated' }, 403: errorResponses[403] },
+      },
+    },
+    '/admin/hotels/{id}/status': {
+      patch: {
+        tags: ['Admin'],
+        summary: 'Activate or deactivate a hotel (Role: ADMIN)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Hotel status updated' }, 403: errorResponses[403] },
+      },
+    },
+    '/admin/payments': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Monitor all platform payment transactions (Role: ADMIN)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Paginated payments' }, 403: errorResponses[403] },
+      },
+    },
+    '/admin/reviews': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List all platform reviews across moderation statuses (Role: ADMIN)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Paginated reviews' }, 403: errorResponses[403] },
       },
     },
   },

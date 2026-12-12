@@ -27,7 +27,14 @@ const strictAuthRateLimiter = buildLimiter({
   message: 'Too many attempts. Please wait 15 minutes before trying again.',
 });
 
+const searchRateLimiter = buildLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  message: 'Too many search requests. Please try again shortly.',
+});
+
 module.exports = {
   authRateLimiter,
   strictAuthRateLimiter,
+  searchRateLimiter,
 };
