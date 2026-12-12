@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+@theme {
+  --color-charcoal: #0F0F10;
+  --color-charcoal-light: #18181B;
+  --color-ivory: #F8F6F2;
+  --color-ivory-muted: #D6D1C7;
+  --color-gold: #C6A463;
+  --color-gold-dark: #9E7D41;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-charcoal);
+  color: var(--color-ivory);
+}
