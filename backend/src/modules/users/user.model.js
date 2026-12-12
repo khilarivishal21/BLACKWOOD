@@ -1,5 +1,20 @@
 const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
 const { USER_ROLES } = require('../../utils/constants');
+
+const refreshTokenSchema = new mongoose.Schema(
+  {
+    tokenHash: {
+      type: String,
+      required: true,
+    },
+    expiresAt: {
+      type: Date,
+      required: true,
+    },
+  },
+  { _id: false }
+);
 
 const userSchema = new mongoose.Schema(
   {
@@ -33,9 +48,9 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: {
         values: USER_ROLES,
-        message: 'Role must be either customer or admin',
+        message: 'Role must be USER, HOTEL_OWNER, or ADMIN',
       },
-      default: 'customer',
+      default: 'USER',
     },
     isActive: {
       type: Boolean,
@@ -44,11 +59,36 @@ const userSchema = new mongoose.Schema(
     lastLoginAt: {
       type: Date,
     },
+    passwordChangedAt: {
+      type: Date,
+    },
+    refreshTokens: {
+      type: [refreshTokenSchema],
+      default: [],
+      select: false,
+    },
+    passwordResetTokenHash: {
+      type: String,
+      select: false,
+    },
+    passwordResetExpiresAt: {
+      type: Date,
+      select: false,
+    },
   },
   {
     timestamps: true,
     versionKey: false,
   }
 );
+
+userSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
+  this.password = await bcrypt.hash(this.password, 12);
+});
+
+userSchema.methods.comparePassword = async function (candidatePassword) {
+  return bcrypt.compare(candidatePassword, this.password);
+};
 
 module.exports = mongoose.model('User', userSchema);

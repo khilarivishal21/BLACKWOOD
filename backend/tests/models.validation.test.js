@@ -20,7 +20,7 @@ const {
 const oid = () => new mongoose.Types.ObjectId();
 
 describe('User Model Schema Validation', () => {
-  it('accepts a valid customer with default role and isActive', async () => {
+  it('accepts a valid user with default USER role and isActive', async () => {
     const user = new User({
       fullName: 'Aarav Mehta',
       email: 'AARAV@BLACKWOOD.COM',
@@ -29,7 +29,7 @@ describe('User Model Schema Validation', () => {
     });
     await user.validate();
     assert.equal(user.email, 'aarav@blackwood.com');
-    assert.equal(user.role, 'customer');
+    assert.equal(user.role, 'USER');
     assert.equal(user.isActive, true);
     assert.equal(User.schema.path('password').options.select, false);
   });

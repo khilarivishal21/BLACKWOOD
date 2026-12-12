@@ -1,6 +1,6 @@
 const SUPPORTED_CURRENCIES = ['USD', 'INR', 'EUR', 'GBP'];
 
-const USER_ROLES = ['customer', 'admin'];
+const USER_ROLES = ['USER', 'HOTEL_OWNER', 'ADMIN'];
 
 const ROOM_TYPES = ['standard', 'deluxe', 'suite', 'penthouse', 'villa'];
 
