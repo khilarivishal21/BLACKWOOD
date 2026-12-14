@@ -20,6 +20,7 @@ const userSchema = new mongoose.Schema(
   {
     fullName: {
       type: String,
+      alias: 'name',
       required: [true, 'Full name is required'],
       trim: true,
       minlength: [2, 'Full name must be at least 2 characters'],
@@ -48,9 +49,9 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: {
         values: USER_ROLES,
-        message: 'Role must be USER, HOTEL_OWNER, or ADMIN',
+        message: 'Role must be CUSTOMER, RECEPTIONIST, or ADMIN',
       },
-      default: 'USER',
+      default: 'CUSTOMER',
     },
     isActive: {
       type: Boolean,

@@ -30,7 +30,7 @@ router.get(
 router.post(
   '/',
   authenticate,
-  authorize('HOTEL_OWNER', 'ADMIN'),
+  authorize('ADMIN'),
   createRoomValidation,
   validateRequest,
   roomController.createRoom
@@ -49,17 +49,17 @@ router.get(
 router.patch(
   '/:roomId',
   authenticate,
-  authorize('HOTEL_OWNER', 'ADMIN'),
+  authorize('ADMIN'),
   updateRoomValidation,
   validateRequest,
   roomController.updateRoom
 );
 
-// Update room status (AVAILABLE | MAINTENANCE | INACTIVE)
+// Update room status (AVAILABLE | OCCUPIED | CLEANING | MAINTENANCE | INACTIVE)
 router.patch(
   '/:roomId/status',
   authenticate,
-  authorize('HOTEL_OWNER', 'ADMIN'),
+  authorize('RECEPTIONIST', 'ADMIN'),
   updateRoomStatusValidation,
   validateRequest,
   roomController.updateRoomStatus
@@ -69,7 +69,7 @@ router.patch(
 router.delete(
   '/:roomId',
   authenticate,
-  authorize('HOTEL_OWNER', 'ADMIN'),
+  authorize('ADMIN'),
   hotelAndRoomParamValidation,
   validateRequest,
   roomController.deactivateRoom
@@ -79,7 +79,7 @@ router.delete(
 router.post(
   '/:roomId/images',
   authenticate,
-  authorize('HOTEL_OWNER', 'ADMIN'),
+  authorize('ADMIN'),
   hotelAndRoomParamValidation,
   validateRequest,
   uploadHotelImages,
@@ -89,7 +89,7 @@ router.post(
 router.delete(
   '/:roomId/images',
   authenticate,
-  authorize('HOTEL_OWNER', 'ADMIN'),
+  authorize('ADMIN'),
   hotelAndRoomParamValidation,
   validateRequest,
   roomController.deleteImage

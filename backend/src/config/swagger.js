@@ -1101,6 +1101,15 @@ const swaggerDefinition = {
         responses: { 200: { description: 'Review deleted' }, 403: errorResponses[403], 404: errorResponses[404] },
       },
     },
+    '/reviews/{id}/report': {
+      post: {
+        tags: ['Reviews'],
+        summary: 'Report an approved review for moderation',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Review reported' }, 409: errorResponses[409] },
+      },
+    },
     '/search/hotels': {
       get: {
         tags: ['Search & Availability'],
@@ -1224,6 +1233,20 @@ const swaggerDefinition = {
         summary: 'List all platform reviews across moderation statuses (Role: ADMIN)',
         security: [{ bearerAuth: [] }],
         responses: { 200: { description: 'Paginated reviews' }, 403: errorResponses[403] },
+      },
+    },
+    '/admin/settings': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Get persistent platform configuration (Role: ADMIN)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Platform settings' }, 403: errorResponses[403] },
+      },
+      patch: {
+        tags: ['Admin'],
+        summary: 'Update persistent platform configuration (Role: ADMIN)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Settings updated' }, 403: errorResponses[403] },
       },
     },
   },

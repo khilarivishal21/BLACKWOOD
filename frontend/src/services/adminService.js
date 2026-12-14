@@ -70,3 +70,43 @@ export const deleteAdminReview = async (reviewId) => {
   const res = await api.delete(`/reviews/${reviewId}`);
   return res.data.data;
 };
+
+export const getPlatformSettings = async () => {
+  const res = await api.get('/admin/settings');
+  return res.data.data.settings;
+};
+
+export const updatePlatformSettings = async (payload) => {
+  const res = await api.patch('/admin/settings', payload);
+  return res.data.data.settings;
+};
+
+export const createReceptionist = async (payload) => {
+  const res = await api.post('/admin/receptionists', payload);
+  return res.data.data.receptionist;
+};
+
+export const updateReceptionist = async (id, payload) => {
+  const res = await api.patch(`/admin/receptionists/${id}`, payload);
+  return res.data.data.receptionist;
+};
+
+export const getAdminRooms = async () => {
+  const res = await api.get('/admin/rooms');
+  return res.data.data.items;
+};
+
+export const createAdminRoom = async (payload) => {
+  const res = await api.post('/admin/rooms', payload);
+  return res.data.data.room;
+};
+
+export const updateAdminRoom = async (id, payload) => {
+  const res = await api.patch(`/admin/rooms/${id}`, payload);
+  return res.data.data.room;
+};
+
+export const deleteAdminRoom = async (id) => {
+  const res = await api.delete(`/admin/rooms/${id}`);
+  return res.data.data;
+};

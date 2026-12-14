@@ -55,31 +55,43 @@ describe('Phase 4: Authentication, Authorization & User Profile Integration', ()
     return { status: res.status, headers: res.headers, data };
   };
 
-  it('registers a user with default USER role, prevents duplicates, and hides password', async () => {
+  it('registers a customer with default CUSTOMER role, blocks admin registration, prevents duplicates, and hides password', async () => {
     const email = `auth.user.${Date.now()}@blackwood.test`;
     createdEmails.push(email);
 
     // Invalid input
     const badRes = await apiFetch('/auth/register', {
       method: 'POST',
-      body: { fullName: 'A', email: 'bad', password: 'weak' },
+      body: { name: 'A', email: 'bad', password: 'weak' },
     });
     assert.equal(badRes.status, 400);
 
-    // Valid registration
+    // Block public registration of ADMIN or RECEPTIONIST
+    const blockedAdminReg = await apiFetch('/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'Blocked Admin',
+        email: `blocked.${Date.now()}@blackwood.test`,
+        password: 'Password123',
+        role: 'ADMIN',
+      },
+    });
+    assert.equal(blockedAdminReg.status, 403);
+
+    // Valid customer registration
     const regRes = await apiFetch('/auth/register', {
       method: 'POST',
       body: {
-        fullName: 'Vikram Oberoi',
+        name: 'Vikram Oberoi',
         email,
         phone: '+91 9820011223',
         password: 'Password123',
-        role: 'ADMIN', // must be ignored
       },
     });
     assert.equal(regRes.status, 201);
     assert.equal(regRes.data.success, true);
-    assert.equal(regRes.data.data.user.role, 'USER');
+    assert.equal(regRes.data.data.user.role, 'CUSTOMER');
+    assert.equal(regRes.data.data.user.name, 'Vikram Oberoi');
     assert.equal(regRes.data.data.user.password, undefined);
     assert.ok(regRes.data.data.accessToken);
     assert.ok(regRes.data.data.refreshToken);
@@ -181,16 +193,16 @@ describe('Phase 4: Authentication, Authorization & User Profile Integration', ()
     assert.equal(afterLogout.status, 401);
   });
 
-  it('enforces role-based authorization for USER, HOTEL_OWNER, and ADMIN', async () => {
+  it('enforces role-based authorization for CUSTOMER, RECEPTIONIST, and ADMIN', async () => {
     const rbacApp = express();
     rbacApp.use(express.json());
     rbacApp.get('/admin-only', authenticate, authorize('ADMIN'), (_req, res) =>
       res.json({ ok: true })
     );
     rbacApp.get(
-      '/owner-or-admin',
+      '/desk-or-admin',
       authenticate,
-      authorize('HOTEL_OWNER', 'ADMIN'),
+      authorize('RECEPTIONIST', 'ADMIN'),
       (_req, res) => res.json({ ok: true })
     );
 
@@ -203,46 +215,78 @@ describe('Phase 4: Authentication, Authorization & User Profile Integration', ()
       const rbacUrl = `http://127.0.0.1:${port}`;
       const suffix = Date.now();
 
-      const userEmail = `rbac.user.${suffix}@blackwood.test`;
-      const ownerEmail = `rbac.owner.${suffix}@blackwood.test`;
+      const customerEmail = `rbac.customer.${suffix}@blackwood.test`;
+      const receptionistEmail = `rbac.receptionist.${suffix}@blackwood.test`;
       const adminEmail = `rbac.admin.${suffix}@blackwood.test`;
-      createdEmails.push(userEmail, ownerEmail, adminEmail);
+      createdEmails.push(customerEmail, receptionistEmail, adminEmail);
 
-      const uReg = await authService.register({
-        fullName: 'Standard User',
-        email: userEmail,
+      const cReg = await authService.register({
+        name: 'Customer User',
+        email: customerEmail,
         password: 'Password123',
-      });
-      const oUser = await User.create({
-        fullName: 'Owner User',
-        email: ownerEmail,
-        password: 'Password123',
-        role: 'HOTEL_OWNER',
       });
       const aUser = await User.create({
-        fullName: 'Admin User',
+        name: 'Admin User',
         email: adminEmail,
         password: 'Password123',
         role: 'ADMIN',
       });
-
-      const oLogin = await authService.login({ email: oUser.email, password: 'Password123' });
       const aLogin = await authService.login({ email: aUser.email, password: 'Password123' });
 
-      const userToAdmin = await fetch(`${rbacUrl}/admin-only`, {
-        headers: { Authorization: `Bearer ${uReg.accessToken}` },
+      // Customer cannot create receptionist
+      const custCreateRec = await apiFetch('/admin/receptionists', {
+        method: 'POST',
+        token: cReg.accessToken,
+        body: {
+          name: 'Blocked Receptionist',
+          email: receptionistEmail,
+          password: 'Password123',
+        },
       });
-      assert.equal(userToAdmin.status, 403);
+      assert.equal(custCreateRec.status, 403);
 
-      const ownerToOwnerRoute = await fetch(`${rbacUrl}/owner-or-admin`, {
-        headers: { Authorization: `Bearer ${oLogin.accessToken}` },
+      // Admin creates receptionist
+      const adminCreateRec = await apiFetch('/admin/receptionists', {
+        method: 'POST',
+        token: aLogin.accessToken,
+        body: {
+          name: 'Front Desk Staff',
+          email: receptionistEmail,
+          phone: '+91 9820011229',
+          password: 'Password123',
+        },
       });
-      assert.equal(ownerToOwnerRoute.status, 200);
+      assert.equal(adminCreateRec.status, 201);
+      assert.equal(adminCreateRec.data.data.receptionist.role, 'RECEPTIONIST');
 
-      const ownerToAdminRoute = await fetch(`${rbacUrl}/admin-only`, {
-        headers: { Authorization: `Bearer ${oLogin.accessToken}` },
+      // Role-specific login checks
+      const recWrongRole = await apiFetch('/auth/login/admin', {
+        method: 'POST',
+        body: { email: receptionistEmail, password: 'Password123' },
       });
-      assert.equal(ownerToAdminRoute.status, 403);
+      assert.equal(recWrongRole.status, 403);
+
+      const recLogin = await apiFetch('/auth/login/receptionist', {
+        method: 'POST',
+        body: { email: receptionistEmail, password: 'Password123' },
+      });
+      assert.equal(recLogin.status, 200);
+      assert.equal(recLogin.data.data.user.role, 'RECEPTIONIST');
+
+      const custToAdmin = await fetch(`${rbacUrl}/admin-only`, {
+        headers: { Authorization: `Bearer ${cReg.accessToken}` },
+      });
+      assert.equal(custToAdmin.status, 403);
+
+      const recToDeskRoute = await fetch(`${rbacUrl}/desk-or-admin`, {
+        headers: { Authorization: `Bearer ${recLogin.data.data.accessToken}` },
+      });
+      assert.equal(recToDeskRoute.status, 200);
+
+      const recToAdminRoute = await fetch(`${rbacUrl}/admin-only`, {
+        headers: { Authorization: `Bearer ${recLogin.data.data.accessToken}` },
+      });
+      assert.equal(recToAdminRoute.status, 403);
 
       const adminToAdminRoute = await fetch(`${rbacUrl}/admin-only`, {
         headers: { Authorization: `Bearer ${aLogin.accessToken}` },

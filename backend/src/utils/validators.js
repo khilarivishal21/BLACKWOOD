@@ -46,6 +46,7 @@ const isValidImageUrl = (value) => {
 
 module.exports = {
   normalizeToUTCMidnight,
+  normalizeUtcDate: normalizeToUTCMidnight,
   calculateNights,
   generateBookingReference,
   isValidObjectId,

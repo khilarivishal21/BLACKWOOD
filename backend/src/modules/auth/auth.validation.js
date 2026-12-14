@@ -9,13 +9,21 @@ const passwordRules = (fieldName = 'password') =>
     .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/)
     .withMessage(`${fieldName} must include uppercase, lowercase, and a number`);
 
+const normalizeNameField = (req, _res, next) => {
+  if (!req.body.fullName && req.body.name) {
+    req.body.fullName = req.body.name;
+  }
+  next();
+};
+
 const registerValidation = [
+  normalizeNameField,
   body('fullName')
     .trim()
     .notEmpty()
-    .withMessage('Full name is required')
+    .withMessage('Name is required')
     .isLength({ min: 2, max: 80 })
-    .withMessage('Full name must be between 2 and 80 characters'),
+    .withMessage('Name must be between 2 and 80 characters'),
   body('email')
     .trim()
     .notEmpty()

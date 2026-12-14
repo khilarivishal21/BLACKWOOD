@@ -1,10 +1,12 @@
 const app = require('./app');
 const env = require('./config/env');
 const { connectDB } = require('./config/db');
+const { connectRedis, closeRedis } = require('./config/redis');
 const { expireStalePendingBookings } = require('./modules/bookings/booking.service');
 
 const startServer = async () => {
   await connectDB();
+  await connectRedis();
 
   const server = app.listen(env.port, () => {
     console.log(`BLACKWOOD server running in ${env.nodeEnv} mode on port ${env.port}`);
@@ -20,7 +22,8 @@ const startServer = async () => {
   const shutdown = (signal) => {
     console.log(`${signal} received. Shutting down gracefully...`);
     clearInterval(expiryInterval);
-    server.close(() => {
+    server.close(async () => {
+      await closeRedis();
       process.exit(0);
     });
   };

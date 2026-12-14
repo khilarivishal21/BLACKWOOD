@@ -69,9 +69,9 @@ describe('Phase 8: Payment Management, Razorpay & Refunds Integration', () => {
     createdEmails.push(u1, u2, o1, a1);
 
     const [, , owner] = await User.create([
-      { fullName: 'Pay Guest 1', email: u1, password: 'Password123', role: 'USER' },
-      { fullName: 'Pay Guest 2', email: u2, password: 'Password123', role: 'USER' },
-      { fullName: 'Pay Owner', email: o1, password: 'Password123', role: 'HOTEL_OWNER' },
+      { fullName: 'Pay Guest 1', email: u1, password: 'Password123', role: 'CUSTOMER' },
+      { fullName: 'Pay Guest 2', email: u2, password: 'Password123', role: 'CUSTOMER' },
+      { fullName: 'Pay Staff', email: o1, password: 'Password123', role: 'RECEPTIONIST' },
       { fullName: 'Pay Admin', email: a1, password: 'Password123', role: 'ADMIN' },
     ]);
 
@@ -94,9 +94,9 @@ describe('Phase 8: Payment Management, Razorpay & Refunds Integration', () => {
     const room = await Room.create({
       hotelId: hotel._id,
       roomNumber: 'PAY-101',
-      title: 'Imperial Suite',
-      type: 'SUITE',
-      description: 'Suite for payment tests.',
+      title: 'Imperial Premium Room',
+      type: 'PREMIUM',
+      description: 'Premium room for payment tests.',
       pricePerNight: 500,
       currency: 'INR',
       maxOccupancy: 2,
@@ -411,5 +411,65 @@ describe('Phase 8: Payment Management, Razorpay & Refunds Integration', () => {
     const latePaymentDoc = await Payment.findById(ordExp.data.data.payment.id);
     assert.equal(latePaymentDoc.status, 'REFUND_PENDING');
     assert.equal(latePaymentDoc.latePaymentFlag, true);
+  });
+
+  it('uses Razorpay Test Mode .env credentials for live sandbox orders, rejects live keys, and never exposes secrets', async () => {
+    razorpayService.resetRazorpayClient();
+
+    // Reject live keys in Test Mode
+    const prevKeyId = process.env.RAZORPAY_KEY_ID;
+    process.env.RAZORPAY_KEY_ID = 'rzp_live_blocked_key';
+    await assert.rejects(
+      () =>
+        razorpayService.createOrder({
+          amount: 500,
+          currency: 'INR',
+          receipt: `rcpt_live_guard_${Date.now()}`,
+        }),
+      (err) => err.statusCode === 500 && /Test Mode/i.test(err.message)
+    );
+    process.env.RAZORPAY_KEY_ID = prevKeyId;
+
+    // Verify real Razorpay Test Mode API credentials from .env
+    process.env.RAZORPAY_KEY_SECRET = origKeySecret;
+    assert.ok(
+      process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_ID.startsWith('rzp_test_'),
+      'RAZORPAY_KEY_ID must be a Test Mode key (rzp_test_*)'
+    );
+
+    const liveSandboxOrder = await razorpayService.createOrder({
+      amount: 500,
+      currency: 'INR',
+      receipt: `bw_test_${Date.now()}`,
+      notes: { environment: 'test_mode_verification' },
+    });
+    assert.ok(liveSandboxOrder.id.startsWith('order_'));
+    assert.equal(liveSandboxOrder.amount, 50000);
+    assert.equal(liveSandboxOrder.currency, 'INR');
+
+    // Verify keyId is returned safely and secrets are never exposed on API response
+    const bookingRes = await apiFetch('/bookings', {
+      method: 'POST',
+      token: user1Token,
+      body: {
+        hotelId,
+        roomId,
+        checkInDate: futureDateISO(35),
+        checkOutDate: futureDateISO(37),
+        guestsCount: 1,
+      },
+    });
+    assert.equal(bookingRes.status, 201);
+
+    const orderRes = await apiFetch('/payments/create-order', {
+      method: 'POST',
+      token: user1Token,
+      body: { bookingId: bookingRes.data.data.booking.id },
+    });
+    assert.equal(orderRes.status, 201);
+    assert.equal(orderRes.data.data.keyId, process.env.RAZORPAY_KEY_ID);
+    const serialized = JSON.stringify(orderRes.data);
+    assert.equal(serialized.includes(origKeySecret), false);
+    assert.equal(serialized.includes(TEST_WEBHOOK_SECRET), false);
   });
 });

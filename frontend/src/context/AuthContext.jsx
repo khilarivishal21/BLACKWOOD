@@ -1,5 +1,5 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
-import { getStoredToken, setStoredToken } from '../services/api';
+import { clearAuthClientState, getStoredToken, setStoredToken } from '../services/api';
 import * as authService from '../services/authService';
 import * as userService from '../services/userService';
 
@@ -8,9 +8,10 @@ export const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const clearAuth = useCallback(() => {
-    setStoredToken(null);
+    clearAuthClientState();
     setUser(null);
   }, []);
 
@@ -33,8 +34,24 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     hydrateUser();
     const handleUnauthorized = () => clearAuth();
+    const handlePageShow = () => {
+      if (!getStoredToken()) {
+        clearAuth();
+      }
+    };
+    const handleStorage = (event) => {
+      if (event.key === 'blackwood_access_token' && !event.newValue) {
+        clearAuth();
+      }
+    };
     window.addEventListener('blackwood:unauthorized', handleUnauthorized);
-    return () => window.removeEventListener('blackwood:unauthorized', handleUnauthorized);
+    window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('blackwood:unauthorized', handleUnauthorized);
+      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('storage', handleStorage);
+    };
   }, [hydrateUser, clearAuth]);
 
   const login = useCallback(async (credentials) => {
@@ -52,12 +69,14 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
+    setIsLoggingOut(true);
     try {
       await authService.logoutUser();
     } catch {
       // Clear local session even if server logout fails
     } finally {
       clearAuth();
+      setIsLoggingOut(false);
     }
   }, [clearAuth]);
 
@@ -71,13 +90,14 @@ export function AuthProvider({ children }) {
     () => ({
       user,
       loading,
+      isLoggingOut,
       isAuthenticated: Boolean(user),
       login,
       register,
       logout,
       refreshProfile,
     }),
-    [user, loading, login, register, logout, refreshProfile]
+    [user, loading, isLoggingOut, login, register, logout, refreshProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

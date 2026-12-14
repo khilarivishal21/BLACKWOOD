@@ -53,10 +53,11 @@ const roomSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      required: [true, 'Room type is required'],
+      alias: 'category',
+      required: [true, 'Room category is required'],
       enum: {
         values: ROOM_TYPES,
-        message: 'Invalid room type',
+        message: 'Room category must be DELUXE or PREMIUM',
       },
     },
     description: {
@@ -80,6 +81,7 @@ const roomSchema = new mongoose.Schema(
     },
     maxOccupancy: {
       type: Number,
+      alias: 'capacity',
       required: [true, 'Maximum occupancy is required'],
       min: [1, 'Maximum occupancy must be at least 1'],
       max: [12, 'Maximum occupancy cannot exceed 12'],

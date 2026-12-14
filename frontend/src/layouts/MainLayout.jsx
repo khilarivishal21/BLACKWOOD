@@ -2,16 +2,24 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { LogOut, Menu, ShieldCheck, User, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { getRoleHomePath } from '../utils/roleRedirect';
 
 export default function MainLayout() {
   const { user, isAuthenticated, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
+  const roleHome = getRoleHomePath(user?.role);
+  const roleNavLabel =
+    user?.role === 'ADMIN'
+      ? 'Admin Dashboard'
+      : user?.role === 'RECEPTIONIST'
+      ? 'Reception Dashboard'
+      : 'My Stays';
 
   const handleLogout = async () => {
-    await logout();
     setMobileOpen(false);
-    navigate('/');
+    navigate('/', { replace: true });
+    await logout();
   };
 
   const navLinkClass = ({ isActive }) =>
@@ -25,7 +33,7 @@ export default function MainLayout() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
           <Link to="/" className="flex flex-col">
             <span className="text-[10px] uppercase tracking-[0.35em] text-[#C6A463]">
-              Collection
+              Luxury Hotel
             </span>
             <span className="text-2xl font-semibold tracking-[0.18em] font-serif-display text-[#F8F6F2]">
               BLACKWOOD
@@ -36,12 +44,18 @@ export default function MainLayout() {
             <NavLink to="/" end className={navLinkClass}>
               Home
             </NavLink>
-            <NavLink to="/hotels" className={navLinkClass}>
-              Hotels
+            <NavLink to="/rooms" className={navLinkClass}>
+              Rooms
+            </NavLink>
+            <NavLink to="/about" className={navLinkClass}>
+              About
+            </NavLink>
+            <NavLink to="/contact" className={navLinkClass}>
+              Contact
             </NavLink>
             {isAuthenticated && (
-              <NavLink to="/dashboard" className={navLinkClass}>
-                My Stays
+              <NavLink to={roleHome} className={navLinkClass}>
+                {roleNavLabel}
               </NavLink>
             )}
           </nav>
@@ -50,7 +64,7 @@ export default function MainLayout() {
             {isAuthenticated ? (
               <>
                 <Link
-                  to="/dashboard"
+                  to={roleHome}
                   className="inline-flex items-center gap-2 text-xs text-[#D6D1C7] hover:text-[#F8F6F2] border border-white/15 px-3.5 py-2 rounded-lg transition-colors"
                 >
                   <User className="w-3.5 h-3.5 text-[#C6A463]" />
@@ -77,7 +91,7 @@ export default function MainLayout() {
                   to="/register"
                   className="bg-[#C6A463] hover:bg-[#9E7D41] text-[#0F0F10] font-medium text-xs uppercase tracking-[0.2em] px-4 py-2.5 rounded-lg transition-colors"
                 >
-                  Join
+                  Register
                 </Link>
               </>
             )}
@@ -99,16 +113,22 @@ export default function MainLayout() {
               <NavLink to="/" end className={navLinkClass} onClick={() => setMobileOpen(false)}>
                 Home
               </NavLink>
-              <NavLink to="/hotels" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-                Hotels
+              <NavLink to="/rooms" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                Rooms
+              </NavLink>
+              <NavLink to="/about" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                About
+              </NavLink>
+              <NavLink to="/contact" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                Contact
               </NavLink>
               {isAuthenticated && (
                 <NavLink
-                  to="/dashboard"
+                  to={roleHome}
                   className={navLinkClass}
                   onClick={() => setMobileOpen(false)}
                 >
-                  My Stays
+                  {roleNavLabel}
                 </NavLink>
               )}
             </div>
@@ -135,7 +155,7 @@ export default function MainLayout() {
                     onClick={() => setMobileOpen(false)}
                     className="flex-1 text-center bg-[#C6A463] text-[#0F0F10] font-medium text-xs uppercase tracking-wider py-2.5 rounded-lg"
                   >
-                    Join
+                    Register
                   </Link>
                 </>
               )}
@@ -158,25 +178,26 @@ export default function MainLayout() {
               Luxury Stays. Seamless Reservations.
             </p>
             <p className="text-xs text-[#D6D1C7]/70 mt-4 leading-relaxed">
-              Curated five-star sanctuaries, heritage palaces, and architectural retreats worldwide.
+              An intimate coastal sanctuary on Marine Drive offering bespoke Deluxe and Premium
+              residences with discreet 24-hour hospitality.
             </p>
           </div>
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-[#C6A463] mb-3">Explore</p>
+            <p className="text-xs uppercase tracking-[0.2em] text-[#C6A463] mb-3">Navigation</p>
             <ul className="space-y-2 text-xs text-[#D6D1C7]/80">
               <li>
-                <Link to="/hotels" className="hover:text-[#F8F6F2]">
-                  All Luxury Properties
+                <Link to="/rooms" className="hover:text-[#F8F6F2]">
+                  Deluxe &amp; Premium Rooms
                 </Link>
               </li>
               <li>
-                <Link to="/hotels?category=HERITAGE" className="hover:text-[#F8F6F2]">
-                  Heritage Palaces
+                <Link to="/about" className="hover:text-[#F8F6F2]">
+                  About BLACKWOOD
                 </Link>
               </li>
               <li>
-                <Link to="/hotels?category=RESORT" className="hover:text-[#F8F6F2]">
-                  Private Resorts
+                <Link to="/contact" className="hover:text-[#F8F6F2]">
+                  Contact &amp; Directions
                 </Link>
               </li>
             </ul>
@@ -185,24 +206,24 @@ export default function MainLayout() {
             <p className="text-xs uppercase tracking-[0.2em] text-[#C6A463] mb-3">Guest Services</p>
             <ul className="space-y-2 text-xs text-[#D6D1C7]/80">
               <li>
-                <Link to="/dashboard" className="hover:text-[#F8F6F2]">
-                  Manage Reservations
+                <Link to="/login" className="hover:text-[#F8F6F2]">
+                  Guest Sign In
                 </Link>
               </li>
               <li>
-                <Link to="/login" className="hover:text-[#F8F6F2]">
-                  Member Sign In
+                <Link to="/register" className="hover:text-[#F8F6F2]">
+                  Create Guest Account
                 </Link>
               </li>
               <li className="inline-flex items-center gap-1.5 text-[#D6D1C7]/60 pt-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#C6A463]" />
-                Real-Time Transactional Availability
+                18 Marine Drive, South Mumbai
               </li>
             </ul>
           </div>
         </div>
         <div className="border-t border-white/5 py-4 text-center text-[11px] text-[#D6D1C7]/50">
-          © {new Date().getFullYear()} BLACKWOOD Hospitality Group. All rights reserved.
+          © 2026 BLACKWOOD Hotel. All rights reserved.
         </div>
       </footer>
     </div>

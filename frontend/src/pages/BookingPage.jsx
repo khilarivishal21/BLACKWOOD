@@ -1,17 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Clock, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Clock, CreditCard, Printer, ShieldCheck } from 'lucide-react';
 import ErrorBanner from '../components/ErrorBanner';
+import InvoiceModal from '../components/InvoiceModal';
 import LoadingSpinner from '../components/LoadingSpinner';
 import StatusBadge from '../components/StatusBadge';
 import { useAuth } from '../hooks/useAuth';
 import {
   checkRoomAvailability,
-  confirmBooking,
   createBooking,
+  getBookingById,
 } from '../services/bookingService';
-import { getSearchHotelDetails } from '../services/searchService';
+import { getInvoiceByBookingId } from '../services/invoiceService';
+import { createPaymentOrder, getMyPayments, verifyRazorpayPayment } from '../services/paymentService';
+import { getRoomById } from '../services/roomService';
+import { loadRazorpayCheckout } from '../utils/razorpay';
 import {
   extractErrorMessage,
   formatCurrency,
@@ -21,10 +25,11 @@ import {
 
 export default function BookingPage() {
   const { hotelId, roomId } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const defaults = getDefaultDateRange();
+  const existingBookingId = searchParams.get('bookingId');
 
   const [hotel, setHotel] = useState(null);
   const [room, setRoom] = useState(null);
@@ -32,9 +37,15 @@ export default function BookingPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [paymentError, setPaymentError] = useState('');
+  const [paymentSuccess, setPaymentSuccess] = useState('');
   const [createdBooking, setCreatedBooking] = useState(null);
+  const [paymentInfo, setPaymentInfo] = useState(null);
+  const [invoiceModal, setInvoiceModal] = useState(null);
+  const paymentCompletedRef = useRef(false);
+  const paymentAttemptRef = useRef(0);
 
-  const idempotencyKey = useMemo(() => crypto.randomUUID(), [hotelId, roomId]);
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   const {
     register,
@@ -60,20 +71,35 @@ export default function BookingPage() {
     setLoading(true);
     setError('');
     try {
-      const [detailRes, availRes] = await Promise.all([
-        getSearchHotelDetails(hotelId),
-        checkRoomAvailability({ hotelId, roomId, checkInDate, checkOutDate }),
-      ]);
-      setHotel(detailRes.hotel);
-      const matchedRoom = (detailRes.availability?.rooms || []).find((r) => r.id === roomId);
-      setRoom(matchedRoom || null);
+      const promises = [
+        getRoomById(roomId),
+        checkRoomAvailability({ ...(hotelId ? { hotelId } : {}), roomId, checkInDate, checkOutDate }),
+      ];
+      if (existingBookingId) {
+        promises.push(getBookingById(existingBookingId));
+        promises.push(getMyPayments({ limit: 20 }));
+      }
+      const [roomRes, availRes, loadedBooking, myPaymentsRes] = await Promise.all(promises);
+      setHotel({ name: 'BLACKWOOD Luxury Hotel' });
+      setRoom(roomRes);
       setAvailability(availRes);
+      if (loadedBooking) {
+        setCreatedBooking(loadedBooking);
+        const matchingPayment = (myPaymentsRes?.items || []).find(
+          (p) => p.bookingId === loadedBooking.id && p.status === 'PAID'
+        );
+        if (matchingPayment) {
+          setPaymentInfo(matchingPayment);
+          setPaymentError('');
+          setPaymentSuccess('Payment completed successfully.');
+        }
+      }
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [hotelId, roomId, checkInDate, checkOutDate]);
+  }, [hotelId, roomId, checkInDate, checkOutDate, existingBookingId]);
 
   useEffect(() => {
     loadData();
@@ -85,7 +111,7 @@ export default function BookingPage() {
     try {
       const res = await createBooking(
         {
-          hotelId,
+          ...(hotelId || room?.hotelId ? { hotelId: hotelId || room.hotelId } : {}),
           roomId,
           checkInDate: values.checkInDate,
           checkOutDate: values.checkOutDate,
@@ -100,6 +126,11 @@ export default function BookingPage() {
         idempotencyKey
       );
       setCreatedBooking(res.booking);
+      setPaymentError('');
+      setPaymentSuccess('');
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.set('bookingId', res.booking.id);
+      setSearchParams(nextParams, { replace: true });
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
@@ -107,17 +138,111 @@ export default function BookingPage() {
     }
   };
 
-  const handleConfirmNow = async () => {
+  const handlePayWithRazorpay = async () => {
     if (!createdBooking) return;
+    paymentCompletedRef.current = false;
+    paymentAttemptRef.current += 1;
     setSubmitting(true);
     setError('');
+    setPaymentError('');
+    setPaymentSuccess('');
     try {
-      const confirmed = await confirmBooking(createdBooking.id);
-      setCreatedBooking(confirmed);
+      const loaded = await loadRazorpayCheckout();
+      if (!loaded || !window.Razorpay) {
+        setPaymentError('Unable to load Razorpay Checkout script. Please check your connection.');
+        setSubmitting(false);
+        return;
+      }
+
+      const orderRes = await createPaymentOrder(
+        { bookingId: createdBooking.id, method: 'card' },
+        `pay-${createdBooking.id}-${paymentAttemptRef.current}`
+      );
+
+      if (!orderRes.keyId) {
+        setPaymentError('Razorpay public key is not configured on the server.');
+        setSubmitting(false);
+        return;
+      }
+
+      const rzp = new window.Razorpay({
+        key: orderRes.keyId,
+        amount: orderRes.order.amount,
+        currency: orderRes.order.currency,
+        name: 'BLACKWOOD Luxury Hotel',
+        description: `${room?.title || 'Suite'} (${createdBooking.bookingReference})`,
+        order_id: orderRes.order.id,
+        prefill: {
+          name: createdBooking.guestDetails?.fullName || user?.fullName || '',
+          email: createdBooking.guestDetails?.email || user?.email || '',
+          contact: createdBooking.guestDetails?.phone || user?.phone || '',
+        },
+        theme: { color: '#C6A463' },
+        handler: async (response) => {
+          paymentCompletedRef.current = true;
+          setError('');
+          setPaymentError('');
+          try {
+            const verified = await verifyRazorpayPayment({
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            });
+            setPaymentError('');
+            setError('');
+            setPaymentInfo(verified.payment);
+            setCreatedBooking((prev) => ({
+              ...prev,
+              status: 'CONFIRMED',
+              paymentStatus: 'PAID',
+            }));
+            setPaymentSuccess('Payment completed successfully.');
+          } catch (err) {
+            paymentCompletedRef.current = false;
+            setPaymentSuccess('');
+            setPaymentError(extractErrorMessage(err));
+          } finally {
+            setSubmitting(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            if (!paymentCompletedRef.current) {
+              setPaymentSuccess('');
+              setPaymentError(
+                'Payment was cancelled. Your room hold remains active — you may retry payment.'
+              );
+            }
+            setSubmitting(false);
+          },
+        },
+      });
+
+      rzp.on('payment.failed', (resp) => {
+        if (!paymentCompletedRef.current) {
+          setPaymentSuccess('');
+          setPaymentError(
+            resp?.error?.description || 'Payment failed. Please try another payment method.'
+          );
+        }
+        setSubmitting(false);
+      });
+
+      rzp.open();
+    } catch (err) {
+      setPaymentSuccess('');
+      setPaymentError(extractErrorMessage(err));
+      setSubmitting(false);
+    }
+  };
+
+  const handleOpenInvoice = async () => {
+    if (!createdBooking) return;
+    try {
+      const inv = await getInvoiceByBookingId(createdBooking.id);
+      setInvoiceModal(inv);
     } catch (err) {
       setError(extractErrorMessage(err));
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -141,36 +266,50 @@ export default function BookingPage() {
                 </h1>
               </div>
             </div>
-            <StatusBadge status={createdBooking.status} />
+            <div className="flex items-center gap-2">
+              <StatusBadge status={createdBooking.status} />
+              <StatusBadge status={createdBooking.paymentStatus || 'PENDING'} />
+            </div>
           </div>
 
-          {error && <ErrorBanner message={error} />}
+          {createdBooking.status === 'CONFIRMED' && createdBooking.paymentStatus === 'PAID' ? (
+            <div className="bg-emerald-950/35 border border-emerald-500/35 rounded-xl p-4 flex items-center gap-3 text-sm text-emerald-200">
+              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+              <span>{paymentSuccess || 'Payment completed successfully.'}</span>
+            </div>
+          ) : (
+            (paymentError || error) && <ErrorBanner message={paymentError || error} />
+          )}
 
-          <div className="bg-[#0F0F10] border border-white/10 rounded-xl p-5 grid grid-cols-2 gap-4 text-xs">
+          <div className="bg-[#0F0F10] border border-white/10 rounded-xl p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <span className="text-[#D6D1C7]/60 block">Property</span>
               <span className="text-[#F8F6F2] font-medium mt-1 block">{hotel?.name}</span>
             </div>
             <div>
-              <span className="text-[#D6D1C7]/60 block">Suite</span>
+              <span className="text-[#D6D1C7]/60 block">Room</span>
               <span className="text-[#F8F6F2] font-medium mt-1 block">
-                {room?.title || createdBooking.roomId}
+                {room?.title || createdBooking.roomId}{' '}
+                {room?.roomNumber ? `(Room ${room.roomNumber} · ${room.category || room.type})` : ''}
               </span>
             </div>
             <div>
-              <span className="text-[#D6D1C7]/60 block">Check-In</span>
+              <span className="text-[#D6D1C7]/60 block">Customer</span>
               <span className="text-[#F8F6F2] mt-1 block">
-                {formatDate(createdBooking.checkInDate)}
+                {createdBooking.guestDetails?.fullName || user?.fullName}
+              </span>
+              <span className="text-[#D6D1C7]/65 block">
+                {createdBooking.guestDetails?.email || user?.email}
               </span>
             </div>
             <div>
-              <span className="text-[#D6D1C7]/60 block">Check-Out</span>
+              <span className="text-[#D6D1C7]/60 block">Check-In / Check-Out</span>
               <span className="text-[#F8F6F2] mt-1 block">
-                {formatDate(createdBooking.checkOutDate)}
+                {formatDate(createdBooking.checkInDate)} &rarr; {formatDate(createdBooking.checkOutDate)}
               </span>
             </div>
             <div>
-              <span className="text-[#D6D1C7]/60 block">Taxes (12%)</span>
+              <span className="text-[#D6D1C7]/60 block">Taxes</span>
               <span className="text-[#F8F6F2] mt-1 block">
                 {formatCurrency(createdBooking.taxAmount, createdBooking.currency)}
               </span>
@@ -181,6 +320,22 @@ export default function BookingPage() {
                 {formatCurrency(createdBooking.totalAmount, createdBooking.currency)}
               </span>
             </div>
+            {paymentInfo && (
+              <div className="sm:col-span-2 pt-3 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <span className="text-[#D6D1C7]/60 block">Transaction Reference</span>
+                  <span className="text-[#F8F6F2] font-mono mt-1 block">
+                    {paymentInfo.transactionId || paymentInfo.gatewayPaymentId}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#D6D1C7]/60 block">Payment Status</span>
+                  <span className="text-emerald-300 font-semibold mt-1 block">
+                    {paymentInfo.status} ({paymentInfo.method})
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-3">
@@ -188,10 +343,21 @@ export default function BookingPage() {
               <button
                 type="button"
                 disabled={submitting}
-                onClick={handleConfirmNow}
-                className="bg-[#C6A463] hover:bg-[#9E7D41] text-[#0F0F10] font-semibold text-xs uppercase tracking-[0.2em] px-6 py-3 rounded-xl cursor-pointer disabled:opacity-50"
+                onClick={handlePayWithRazorpay}
+                className="inline-flex items-center gap-2 bg-[#C6A463] hover:bg-[#9E7D41] text-[#0F0F10] font-semibold text-xs uppercase tracking-[0.2em] px-6 py-3 rounded-xl cursor-pointer disabled:opacity-50"
               >
-                {submitting ? 'Confirming...' : 'Confirm Reservation'}
+                <CreditCard className="w-4 h-4" />
+                {submitting ? 'Opening Razorpay...' : 'Pay Now (Razorpay Test Mode)'}
+              </button>
+            )}
+            {createdBooking.status === 'CONFIRMED' && (
+              <button
+                type="button"
+                onClick={handleOpenInvoice}
+                className="inline-flex items-center gap-2 bg-[#C6A463] hover:bg-[#9E7D41] text-[#0F0F10] font-semibold text-xs uppercase tracking-[0.2em] px-6 py-3 rounded-xl cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                View / Download Invoice
               </button>
             )}
             <button
@@ -203,6 +369,9 @@ export default function BookingPage() {
             </button>
           </div>
         </div>
+        {invoiceModal && (
+          <InvoiceModal invoice={invoiceModal} onClose={() => setInvoiceModal(null)} />
+        )}
       </div>
     );
   }

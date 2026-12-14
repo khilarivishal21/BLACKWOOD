@@ -28,6 +28,8 @@ const env = {
     keySecret: process.env.RAZORPAY_KEY_SECRET || '',
     webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
   },
+  redisUrl: process.env.REDIS_URL || '',
+  searchCacheTtlSeconds: parseInt(process.env.SEARCH_CACHE_TTL_SECONDS, 10) || 300,
 };
 
 module.exports = env;

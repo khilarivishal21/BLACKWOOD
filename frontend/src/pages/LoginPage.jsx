@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import ErrorBanner from '../components/ErrorBanner';
 import { useAuth } from '../hooks/useAuth';
 import { extractErrorMessage } from '../utils/formatters';
+import { getRoleHomePath } from '../utils/roleRedirect';
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { user, isAuthenticated, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [error, setError] = useState('');
@@ -18,14 +19,24 @@ export default function LoginPage() {
     formState: { errors },
   } = useForm();
 
+  if (isAuthenticated && user) {
+    return <Navigate to={getRoleHomePath(user.role)} replace />;
+  }
+
   const onSubmit = async (values) => {
     setSubmitting(true);
     setError('');
     try {
-      await login(values);
-      const target = location.state?.from?.pathname
-        ? `${location.state.from.pathname}${location.state.from.search || ''}`
-        : '/dashboard';
+      const loggedInUser = await login(values);
+      const roleHome = getRoleHomePath(loggedInUser.role);
+      const fromPath = location.state?.from?.pathname;
+      const target =
+        loggedInUser.role === 'CUSTOMER' &&
+        fromPath &&
+        !fromPath.startsWith('/admin') &&
+        !fromPath.startsWith('/reception')
+          ? `${fromPath}${location.state.from.search || ''}`
+          : roleHome;
       navigate(target, { replace: true });
     } catch (err) {
       setError(extractErrorMessage(err));

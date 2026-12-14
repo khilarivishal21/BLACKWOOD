@@ -14,6 +14,7 @@ const {
   listHotelReviewsValidation,
   listPaginationValidation,
   moderateReviewValidation,
+  reportReviewValidation,
 } = require('./review.validation');
 
 const router = express.Router();
@@ -89,6 +90,14 @@ router.delete(
   reviewIdParamValidation,
   validateRequest,
   reviewController.deleteReview
+);
+
+router.post(
+  '/:id/report',
+  authenticate,
+  reportReviewValidation,
+  validateRequest,
+  reviewController.reportReview
 );
 
 module.exports = router;

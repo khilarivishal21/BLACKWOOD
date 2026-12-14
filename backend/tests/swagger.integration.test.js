@@ -41,7 +41,7 @@ describe('Swagger / OpenAPI Documentation', () => {
       (sum, p) => sum + Object.keys(spec.paths[p]).length,
       0
     );
-    assert.equal(operationCount, 69);
+    assert.equal(operationCount, 72);
     assert.ok(spec.paths['/health']);
     assert.ok(spec.paths['/auth/login']);
     assert.ok(spec.paths['/users/me']);

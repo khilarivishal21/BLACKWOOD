@@ -1,247 +1,211 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Award, Compass, ShieldCheck, Sparkles } from 'lucide-react';
-import HotelCard from '../components/HotelCard';
-import LoadingSpinner from '../components/LoadingSpinner';
-import SearchBar from '../components/SearchBar';
 import {
-  getPopularDestinations,
-  getSearchFilters,
-  searchHotels,
-} from '../services/searchService';
-import { extractErrorMessage } from '../utils/formatters';
+  ArrowRight,
+  Bell,
+  Car,
+  Dumbbell,
+  MapPin,
+  ShieldCheck,
+  Waves,
+  Wifi,
+} from 'lucide-react';
+import BookingSearchBar from '../components/BookingSearchBar';
+import RoomShowcaseCard from '../components/RoomShowcaseCard';
+import SectionHeader from '../components/SectionHeader';
+import TestimonialCard from '../components/TestimonialCard';
+import {
+  HOTEL_FACILITIES,
+  HOTEL_INFO,
+  HOTEL_ROOMS,
+  TESTIMONIALS,
+} from '../data/hotelData';
+
+const FACILITY_ICONS = {
+  Bell,
+  Waves,
+  Car,
+  Dumbbell,
+  Wifi,
+  ShieldCheck,
+};
 
 export default function HomePage() {
-  const [featuredHotels, setFeaturedHotels] = useState([]);
-  const [destinations, setDestinations] = useState([]);
-  const [filters, setFilters] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    const loadHomeData = async () => {
-      try {
-        const [hotelsRes, destRes, filterRes] = await Promise.all([
-          searchHotels({ sort: 'recommended', limit: 3 }),
-          getPopularDestinations(),
-          getSearchFilters(),
-        ]);
-        if (!active) return;
-        setFeaturedHotels(hotelsRes?.items || []);
-        setDestinations(destRes || []);
-        setFilters(filterRes || null);
-      } catch (err) {
-        if (!active) return;
-        setError(extractErrorMessage(err));
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    loadHomeData();
-    return () => {
-      active = false;
-    };
-  }, []);
+  const featuredRooms = HOTEL_ROOMS.filter((room) => room.featured);
 
   return (
     <div>
-      {/* Hero Section */}
-      <section className="relative min-h-[78vh] flex items-center py-16 px-4 sm:px-6 lg:px-8 overflow-hidden">
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-35"
-          style={{
-            backgroundImage:
-              "url('https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1800&q=80')",
-          }}
+      {/* 1. Large Hotel Hero Section */}
+      <section className="relative min-h-[78vh] flex items-center overflow-hidden border-b border-white/10">
+        <img
+          src={HOTEL_INFO.heroImage}
+          alt="BLACKWOOD Luxury Hotel"
+          className="absolute inset-0 w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0F0F10]/80 via-[#0F0F10]/70 to-[#0F0F10]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0F0F10]/70 via-[#0F0F10]/55 to-[#0F0F10]" />
 
-        <div className="relative z-10 max-w-6xl w-full mx-auto">
-          <div className="max-w-3xl mb-10">
-            <p className="text-xs uppercase tracking-[0.35em] text-[#C6A463] mb-4">
-              BLACKWOOD COLLECTION
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 w-full">
+          <div className="max-w-3xl">
+            <p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.35em] text-[#C6A463] mb-4">
+              <MapPin className="w-3.5 h-3.5" />
+              {HOTEL_INFO.address}
             </p>
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-medium font-serif-display text-[#F8F6F2] leading-[1.08]">
-              Luxury Stays.
-              <br />
-              <span className="text-[#C6A463] italic">Seamless Reservations.</span>
+            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-serif-display text-[#F8F6F2] leading-[1.05]">
+              Quiet Grandeur by the Water.
             </h1>
-            <p className="text-sm sm:text-base text-[#D6D1C7] mt-5 max-w-xl leading-relaxed">
-              Discover architectural sanctuaries, heritage palaces, and private resorts—backed by
-              real-time suite availability and instant reservation certainty.
+            <p className="text-base sm:text-lg text-[#D6D1C7]/90 mt-5 leading-relaxed max-w-2xl">
+              Welcome to <span className="text-[#F8F6F2] font-medium">BLACKWOOD</span> — a singular
+              coastal sanctuary offering bespoke Deluxe and Premium residences with unhurried,
+              attentive service.
             </p>
+
+            <div className="flex flex-wrap items-center gap-4 mt-8">
+              <Link
+                to="/rooms"
+                className="inline-flex items-center gap-2 bg-[#C6A463] hover:bg-[#9E7D41] text-[#0F0F10] font-semibold text-xs uppercase tracking-[0.22em] px-7 py-3.5 rounded-xl transition-colors"
+              >
+                Explore Rooms
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                to="/about"
+                className="inline-flex items-center gap-2 border border-white/25 hover:border-[#C6A463] text-[#F8F6F2] text-xs uppercase tracking-[0.22em] px-7 py-3.5 rounded-xl transition-colors"
+              >
+                Our Story
+              </Link>
+            </div>
           </div>
 
-          <SearchBar />
+          {/* 2. Booking Search Section */}
+          <div className="mt-12">
+            <BookingSearchBar />
+          </div>
         </div>
       </section>
 
-      {/* Featured Hotels */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
-          <div>
-            <p className="text-xs uppercase tracking-[0.3em] text-[#C6A463]">Curated Portfolio</p>
-            <h2 className="text-3xl sm:text-4xl font-medium font-serif-display text-[#F8F6F2] mt-1">
-              Featured Sanctuaries
-            </h2>
+      {/* 3. Hotel Introduction */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <div className="lg:col-span-6">
+            <div className="relative rounded-2xl overflow-hidden border border-white/10">
+              <img
+                src={HOTEL_INFO.introImage}
+                alt="BLACKWOOD Lobby & Sanctuary"
+                loading="lazy"
+                className="w-full h-[420px] object-cover"
+              />
+              <div className="absolute bottom-4 left-4 right-4 bg-[#0F0F10]/85 backdrop-blur-md border border-[#C6A463]/30 rounded-xl p-4 flex items-center justify-between text-xs">
+                <div>
+                  <p className="text-[#C6A463] uppercase tracking-[0.2em]">Check-In / Out</p>
+                  <p className="text-[#F8F6F2] mt-1">
+                    {HOTEL_INFO.checkInTime} &middot; {HOTEL_INFO.checkOutTime}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[#C6A463] uppercase tracking-[0.2em]">Room Categories</p>
+                  <p className="text-[#F8F6F2] mt-1">Deluxe &amp; Premium</p>
+                </div>
+              </div>
+            </div>
           </div>
-          <Link
-            to="/hotels"
-            className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-[#C6A463] hover:text-[#F8F6F2]"
-          >
-            View All Properties
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
 
-        {loading ? (
-          <LoadingSpinner label="Curating Properties" />
-        ) : error ? (
-          <p className="text-sm text-[#D6D1C7]/70">{error}</p>
-        ) : featuredHotels.length === 0 ? (
-          <div className="bg-[#18181B] border border-white/10 rounded-2xl p-8 text-center text-sm text-[#D6D1C7]">
-            No approved properties are currently published. Explore again soon or register as a
-            hotel partner.
+          <div className="lg:col-span-6 space-y-6">
+            <SectionHeader
+              eyebrow="The Sanctuary"
+              title="Crafted for Discerning Travelers."
+              subtitle="Unlike sprawling chains, BLACKWOOD is a single, privately curated hotel where architecture, natural light, and calm hospitality converge."
+            />
+            <p className="text-sm text-[#D6D1C7]/80 leading-relaxed">
+              Every residence is appointed with hand-finished walnut, limestone surfaces, and
+              acoustic serenity. Whether you choose a serene Deluxe Room overlooking our courtyard or
+              a sunlit Premium Room facing the sea, every stay is tailored around your schedule.
+            </p>
+            <div className="grid grid-cols-3 gap-4 pt-4 border-t border-white/10">
+              <div>
+                <p className="text-3xl font-serif-display text-[#C6A463]">48</p>
+                <p className="text-xs text-[#D6D1C7]/70 mt-1">Private Residences</p>
+              </div>
+              <div>
+                <p className="text-3xl font-serif-display text-[#C6A463]">2</p>
+                <p className="text-xs text-[#D6D1C7]/70 mt-1">Distinct Categories</p>
+              </div>
+              <div>
+                <p className="text-3xl font-serif-display text-[#C6A463]">24/7</p>
+                <p className="text-xs text-[#D6D1C7]/70 mt-1">Dedicated Concierge</p>
+              </div>
+            </div>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {featuredHotels.map((hotel) => (
-              <HotelCard key={hotel.id} hotel={hotel} />
+        </div>
+      </section>
+
+      {/* 4. Featured Deluxe & Premium Room Cards */}
+      <section className="bg-[#141416] border-y border-white/10 py-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <SectionHeader
+            eyebrow="Accommodations"
+            title="Deluxe & Premium Residences"
+            subtitle="Two refined room tiers—each designed with timeless proportions, quiet luxury, and modern comfort."
+            action={
+              <Link
+                to="/rooms"
+                className="inline-flex items-center gap-2 border border-[#C6A463]/40 hover:bg-[#C6A463] hover:text-[#0F0F10] text-[#C6A463] text-xs uppercase tracking-[0.2em] px-5 py-3 rounded-xl transition-colors"
+              >
+                View All Rooms
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            }
+          />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 mt-12">
+            {featuredRooms.map((room) => (
+              <RoomShowcaseCard key={room.id} room={room} />
             ))}
           </div>
-        )}
-      </section>
-
-      {/* Popular Destinations */}
-      {destinations.length > 0 && (
-        <section className="bg-[#141416] border-y border-white/5 py-16">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="mb-10">
-              <p className="text-xs uppercase tracking-[0.3em] text-[#C6A463]">Global Presence</p>
-              <h2 className="text-3xl sm:text-4xl font-medium font-serif-display text-[#F8F6F2] mt-1">
-                Popular Destinations
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {destinations.slice(0, 4).map((dest) => (
-                <Link
-                  key={`${dest.city}-${dest.country}`}
-                  to={`/hotels?city=${encodeURIComponent(dest.city)}`}
-                  className="group relative h-52 rounded-2xl overflow-hidden border border-white/10 hover:border-[#C6A463]/50"
-                >
-                  <img
-                    src={
-                      dest.sampleImage ||
-                      'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=800&q=80'
-                    }
-                    alt={dest.city}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0F0F10] via-[#0F0F10]/30 to-transparent" />
-                  <div className="absolute bottom-4 left-4 right-4">
-                    <p className="text-xl font-serif-display font-medium text-[#F8F6F2]">
-                      {dest.city}
-                    </p>
-                    <p className="text-[11px] uppercase tracking-wider text-[#C6A463]">
-                      {dest.hotelCount} {dest.hotelCount === 1 ? 'Property' : 'Properties'}
-                    </p>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Categories & Amenities */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
-          <div>
-            <p className="text-xs uppercase tracking-[0.3em] text-[#C6A463]">Bespoke Stays</p>
-            <h2 className="text-3xl sm:text-4xl font-medium font-serif-display text-[#F8F6F2] mt-1">
-              Explore by Collection &amp; Signature Amenities
-            </h2>
-            <p className="text-sm text-[#D6D1C7]/80 mt-4 leading-relaxed">
-              Whether seeking a cliffside heritage palace or a private wellness villa, filter
-              across verified five-star amenities and curated hospitality categories.
-            </p>
-            <div className="flex flex-wrap gap-2.5 mt-6">
-              {(filters?.categories || ['LUXURY', 'HERITAGE', 'RESORT', 'BOUTIQUE']).map((cat) => (
-                <Link
-                  key={cat}
-                  to={`/hotels?category=${cat}`}
-                  className="bg-[#18181B] border border-white/15 hover:border-[#C6A463] text-xs uppercase tracking-[0.18em] text-[#F8F6F2] px-4 py-2.5 rounded-xl transition-colors"
-                >
-                  {cat}
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-[#18181B] border border-white/10 rounded-2xl p-6">
-              <ShieldCheck className="w-6 h-6 text-[#C6A463] mb-3" />
-              <h3 className="text-lg font-serif-display text-[#F8F6F2]">Zero Overbooking</h3>
-              <p className="text-xs text-[#D6D1C7]/75 mt-2 leading-relaxed">
-                ACID-transactional suite locking guarantees your reservation at confirmation.
-              </p>
-            </div>
-            <div className="bg-[#18181B] border border-white/10 rounded-2xl p-6">
-              <Sparkles className="w-6 h-6 text-[#C6A463] mb-3" />
-              <h3 className="text-lg font-serif-display text-[#F8F6F2]">Verified Reviews</h3>
-              <p className="text-xs text-[#D6D1C7]/75 mt-2 leading-relaxed">
-                Every review is tied to a completed stay and moderated for authenticity.
-              </p>
-            </div>
-            <div className="bg-[#18181B] border border-white/10 rounded-2xl p-6">
-              <Award className="w-6 h-6 text-[#C6A463] mb-3" />
-              <h3 className="text-lg font-serif-display text-[#F8F6F2]">Curated Standards</h3>
-              <p className="text-xs text-[#D6D1C7]/75 mt-2 leading-relaxed">
-                Every property passes platform inspection prior to public listing.
-              </p>
-            </div>
-          </div>
         </div>
       </section>
 
-      {/* Guest Testimonials */}
-      <section className="bg-[#141416] border-t border-white/5 py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-xl mx-auto mb-12">
-            <Compass className="w-6 h-6 text-[#C6A463] mx-auto mb-3" />
-            <h2 className="text-3xl font-serif-display text-[#F8F6F2]">
-              The BLACKWOOD Experience
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              {
-                quote:
-                  'Instant suite confirmation and seamless arrival in Udaipur. Every detail felt effortless.',
-                guest: 'Ananya Sharma · Mumbai',
-              },
-              {
-                quote:
-                  'Transparent pricing with zero last-minute surprises. Our private villa exceeded every expectation.',
-                guest: 'Julian Vance · London',
-              },
-              {
-                quote:
-                  'The real-time availability and verified guest ratings made planning our anniversary trip simple.',
-                guest: 'Meera Kapoor · New Delhi',
-              },
-            ].map((item) => (
-              <blockquote
-                key={item.guest}
-                className="bg-[#18181B] border border-white/10 rounded-2xl p-6 flex flex-col justify-between"
+      {/* 5. Hotel Facilities & Amenities */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+        <SectionHeader
+          eyebrow="Hotel Facilities"
+          title="Amenities & Guest Privileges"
+          subtitle="Thoughtful services included across your stay at BLACKWOOD."
+          align="center"
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-12">
+          {HOTEL_FACILITIES.map((facility) => {
+            const Icon = FACILITY_ICONS[facility.icon] || ShieldCheck;
+            return (
+              <div
+                key={facility.id}
+                className="bg-[#18181B] border border-white/10 hover:border-[#C6A463]/40 rounded-2xl p-6 transition-all duration-300"
               >
-                <p className="text-sm text-[#D6D1C7] italic leading-relaxed">“{item.quote}”</p>
-                <footer className="text-xs uppercase tracking-wider text-[#C6A463] mt-4">
-                  {item.guest}
-                </footer>
-              </blockquote>
+                <div className="w-11 h-11 rounded-xl bg-[#C6A463]/10 border border-[#C6A463]/30 flex items-center justify-center mb-4">
+                  <Icon className="w-5 h-5 text-[#C6A463]" />
+                </div>
+                <h3 className="text-xl font-serif-display text-[#F8F6F2]">{facility.title}</h3>
+                <p className="text-sm text-[#D6D1C7]/80 mt-2 leading-relaxed">
+                  {facility.description}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 6. Customer Testimonials */}
+      <section className="bg-[#141416] border-t border-white/10 py-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <SectionHeader
+            eyebrow="Guest Reflections"
+            title="Voices from Recent Stays"
+            subtitle="Verified impressions from guests who experienced BLACKWOOD."
+            align="center"
+          />
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
+            {TESTIMONIALS.map((testimonial) => (
+              <TestimonialCard key={testimonial.id} testimonial={testimonial} />
             ))}
           </div>
         </div>

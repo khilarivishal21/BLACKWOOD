@@ -6,6 +6,7 @@ const Room = require('../rooms/room.model');
 const Booking = require('../bookings/booking.model');
 const Payment = require('../payments/payment.model');
 const Review = require('../reviews/review.model');
+const PlatformSetting = require('./settings.model');
 
 const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -274,10 +275,254 @@ const listReviews = async (queryParams) => {
       comment: r.comment,
       status: r.status,
       moderationReason: r.moderationReason || null,
+      reportCount: r.reportCount || 0,
       createdAt: r.createdAt,
     })),
     pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 },
   };
+};
+
+const getPlatformSettings = async () => {
+  const doc = await PlatformSetting.findOneAndUpdate(
+    { key: 'global' },
+    { $setOnInsert: { key: 'global', taxRate: 0.12, pendingHoldMinutes: 15, maintenanceMode: false } },
+    { upsert: true, returnDocument: 'after' }
+  );
+
+  return {
+    taxRate: doc.taxRate,
+    pendingHoldMinutes: doc.pendingHoldMinutes,
+    maintenanceMode: doc.maintenanceMode,
+    updatedAt: doc.updatedAt,
+  };
+};
+
+const updatePlatformSettings = async (adminId, payload) => {
+  const updates = { updatedBy: adminId };
+  if (payload.taxRate !== undefined) updates.taxRate = Number(payload.taxRate);
+  if (payload.pendingHoldMinutes !== undefined) {
+    updates.pendingHoldMinutes = Number(payload.pendingHoldMinutes);
+  }
+  if (payload.maintenanceMode !== undefined) {
+    updates.maintenanceMode = Boolean(payload.maintenanceMode);
+  }
+
+  const doc = await PlatformSetting.findOneAndUpdate(
+    { key: 'global' },
+    { $set: updates, $setOnInsert: { key: 'global' } },
+    { upsert: true, returnDocument: 'after', runValidators: true }
+  );
+
+  return {
+    taxRate: doc.taxRate,
+    pendingHoldMinutes: doc.pendingHoldMinutes,
+    maintenanceMode: doc.maintenanceMode,
+    updatedAt: doc.updatedAt,
+  };
+};
+
+const createReceptionist = async ({ fullName, name, email, phone, password }) => {
+  const normalizedEmail = email.trim().toLowerCase();
+  const existing = await User.findOne({ email: normalizedEmail });
+  if (existing) {
+    throw new ApiError(409, 'Email is already registered');
+  }
+
+  const receptionist = await User.create({
+    fullName: fullName || name,
+    email: normalizedEmail,
+    phone,
+    password,
+    role: 'RECEPTIONIST',
+    isActive: true,
+  });
+
+  return {
+    id: receptionist._id.toString(),
+    name: receptionist.fullName,
+    fullName: receptionist.fullName,
+    email: receptionist.email,
+    phone: receptionist.phone || null,
+    role: receptionist.role,
+    isActive: receptionist.isActive,
+    createdAt: receptionist.createdAt,
+  };
+};
+
+const updateReceptionist = async (id, payload) => {
+  const user = await User.findOne({ _id: id, role: 'RECEPTIONIST' });
+  if (!user) {
+    throw new ApiError(404, 'Receptionist account not found');
+  }
+
+  if (payload.fullName || payload.name) {
+    user.fullName = payload.fullName || payload.name;
+  }
+  if (payload.phone !== undefined) {
+    user.phone = payload.phone;
+  }
+  if (payload.isActive !== undefined) {
+    user.isActive = Boolean(payload.isActive);
+  }
+  await user.save();
+
+  return {
+    id: user._id.toString(),
+    name: user.fullName,
+    fullName: user.fullName,
+    email: user.email,
+    phone: user.phone || null,
+    role: user.role,
+    isActive: user.isActive,
+    createdAt: user.createdAt,
+  };
+};
+
+const getFlagshipHotelId = async () => {
+  let hotel = await Hotel.findOne({ isActive: true, approvalStatus: 'APPROVED' })
+    .sort({ createdAt: 1 })
+    .select('_id');
+  if (!hotel) {
+    hotel = await Hotel.create({
+      name: 'BLACKWOOD Luxury Hotel',
+      slug: 'blackwood-luxury-hotel',
+      description: 'Flagship single-property coastal luxury hotel on Marine Drive.',
+      address: { street: '18 Marine Drive', city: 'Mumbai', country: 'India' },
+      starRating: 5,
+      approvalStatus: 'APPROVED',
+      isActive: true,
+    });
+  }
+  return hotel._id;
+};
+
+const formatAdminRoom = (room) => ({
+  id: room._id.toString(),
+  roomNumber: room.roomNumber,
+  title: room.title,
+  category: room.type,
+  description: room.description,
+  pricePerNight: room.pricePerNight,
+  currency: room.currency,
+  capacity: room.maxOccupancy,
+  bedConfiguration: room.bedConfiguration,
+  amenities: room.amenities || [],
+  images: (room.images || []).map((i) => (typeof i === 'string' ? i : i.url)).filter(Boolean),
+  status: room.status,
+});
+
+const listAllRooms = async () => {
+  const hotelId = await getFlagshipHotelId();
+  const rooms = await Room.find({ hotelId, isActive: true }).sort({ roomNumber: 1 });
+  return rooms.map(formatAdminRoom);
+};
+
+const normalizeRoomImages = (rawImages = [], roomNumber) => {
+  const urls = rawImages
+    .map((item) => (typeof item === 'string' ? item.trim() : item?.url?.trim()))
+    .filter(Boolean);
+  const assets = urls.map((url, idx) => ({
+    url,
+    publicId: `manual-${roomNumber}-${idx}`,
+    provider: 'local',
+  }));
+  return { urls, assets };
+};
+
+const createAdminRoom = async (payload) => {
+  const hotelId = await getFlagshipHotelId();
+  const normalizedNumber = String(payload.roomNumber).trim().toUpperCase();
+  const duplicate = await Room.findOne({ hotelId, roomNumber: normalizedNumber, isActive: true });
+  if (duplicate) {
+    throw new ApiError(409, `Room ${normalizedNumber} already exists`);
+  }
+
+  const { urls, assets } = normalizeRoomImages(payload.images || [], normalizedNumber);
+
+  const room = await Room.create({
+    hotelId,
+    roomNumber: normalizedNumber,
+    title:
+      payload.title ||
+      `${payload.category === 'PREMIUM' ? 'Premium' : 'Deluxe'} Room ${normalizedNumber}`,
+    type: payload.category,
+    description: payload.description,
+    pricePerNight: Number(payload.pricePerNight),
+    maxOccupancy: Number(payload.capacity),
+    bedConfiguration: payload.bedConfiguration || '1 King Bed',
+    amenities: payload.amenities || [],
+    images: urls,
+    imageAssets: assets,
+    status: payload.status || 'AVAILABLE',
+    isActive: true,
+  });
+
+  return formatAdminRoom(room);
+};
+
+const updateAdminRoom = async (roomId, payload) => {
+  const room = await Room.findOne({ _id: roomId, isActive: true });
+  if (!room) {
+    throw new ApiError(404, 'Room not found');
+  }
+
+  if (payload.roomNumber !== undefined && String(payload.roomNumber).trim()) {
+    const nextNumber = String(payload.roomNumber).trim().toUpperCase();
+    if (nextNumber !== room.roomNumber) {
+      const duplicate = await Room.findOne({
+        hotelId: room.hotelId,
+        roomNumber: nextNumber,
+        _id: { $ne: room._id },
+        isActive: true,
+      });
+      if (duplicate) {
+        throw new ApiError(409, `Room ${nextNumber} already exists`);
+      }
+      room.roomNumber = nextNumber;
+    }
+  }
+
+  if (payload.title !== undefined && String(payload.title).trim()) {
+    room.title = String(payload.title).trim();
+  }
+  if (payload.category !== undefined) room.type = payload.category;
+  if (payload.description !== undefined) room.description = payload.description;
+  if (payload.pricePerNight !== undefined) room.pricePerNight = Number(payload.pricePerNight);
+  if (payload.capacity !== undefined) room.maxOccupancy = Number(payload.capacity);
+  if (payload.bedConfiguration !== undefined && String(payload.bedConfiguration).trim()) {
+    room.bedConfiguration = String(payload.bedConfiguration).trim();
+  }
+  if (Array.isArray(payload.amenities)) room.amenities = payload.amenities;
+  if (payload.status !== undefined) room.status = payload.status;
+  if (Array.isArray(payload.images)) {
+    const { urls, assets } = normalizeRoomImages(payload.images, room.roomNumber);
+    room.images = urls;
+    room.imageAssets = assets;
+  }
+
+  await room.save();
+
+  return formatAdminRoom(room);
+};
+
+const deleteAdminRoom = async (roomId) => {
+  const activeBooking = await Booking.findOne({
+    roomId,
+    status: { $in: ACTIVE_BOOKING_STATUSES },
+  });
+  if (activeBooking) {
+    throw new ApiError(409, 'Cannot delete room with active bookings');
+  }
+
+  const room = await Room.findOneAndUpdate(
+    { _id: roomId, isActive: true },
+    { $set: { isActive: false, status: 'INACTIVE' } },
+    { returnDocument: 'after' }
+  );
+  if (!room) {
+    throw new ApiError(404, 'Room not found');
+  }
+  return { id: room._id.toString(), deleted: true };
 };
 
 module.exports = {
@@ -287,4 +532,12 @@ module.exports = {
   updateHotelStatus,
   listPayments,
   listReviews,
+  getPlatformSettings,
+  updatePlatformSettings,
+  createReceptionist,
+  updateReceptionist,
+  listAllRooms,
+  createAdminRoom,
+  updateAdminRoom,
+  deleteAdminRoom,
 };

@@ -1,25 +1,12 @@
 const ApiError = require('../../utils/ApiError');
+const env = require('../../config/env');
 const { HOTEL_CATEGORIES, ROOM_TYPES } = require('../../utils/constants');
 const availabilityService = require('../../services/availability/availability.service');
+const cacheService = require('../../services/cache/cache.service');
 const Hotel = require('../hotels/hotel.model');
 const Room = require('../rooms/room.model');
 
-const CACHE_TTL_MS = 5 * 60 * 1000;
-const staticCache = new Map();
-
-const getCached = (key) => {
-  const entry = staticCache.get(key);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    staticCache.delete(key);
-    return null;
-  }
-  return entry.value;
-};
-
-const setCached = (key, value) => {
-  staticCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
-};
+const CACHE_TTL_SECONDS = env.searchCacheTtlSeconds || 300;
 
 const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -344,7 +331,7 @@ const getSearchHotelDetails = async (hotelId, queryParams) => {
 };
 
 const getSearchFilters = async () => {
-  const cached = getCached('search_filters');
+  const cached = await cacheService.getJson('search:filters');
   if (cached) return cached;
 
   const [hotelAgg, priceAgg] = await Promise.all([
@@ -386,12 +373,12 @@ const getSearchFilters = async () => {
     },
   };
 
-  setCached('search_filters', result);
+  await cacheService.setJson('search:filters', result, CACHE_TTL_SECONDS);
   return result;
 };
 
 const getPopularDestinations = async () => {
-  const cached = getCached('popular_destinations');
+  const cached = await cacheService.getJson('search:popular_destinations');
   if (cached) return cached;
 
   const destinations = await Hotel.aggregate([
@@ -420,7 +407,7 @@ const getPopularDestinations = async () => {
     },
   ]);
 
-  setCached('popular_destinations', destinations);
+  await cacheService.setJson('search:popular_destinations', destinations, CACHE_TTL_SECONDS);
   return destinations;
 };
 
@@ -461,5 +448,9 @@ module.exports = {
   getSearchFilters,
   getPopularDestinations,
   getSuggestions,
-  clearStaticCache: () => staticCache.clear(),
+  clearStaticCache: async () => {
+    cacheService.clearMemoryCache();
+    await cacheService.del('search:filters');
+    await cacheService.del('search:popular_destinations');
+  },
 };

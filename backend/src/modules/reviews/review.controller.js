@@ -53,6 +53,11 @@ const moderateReview = asyncHandler(async (req, res) => {
     );
 });
 
+const reportReview = asyncHandler(async (req, res) => {
+  const result = await reviewService.reportReview(req.params.id, req.user, req.body.reason);
+  res.status(200).json(new ApiResponse(200, 'Review reported for moderation', result));
+});
+
 module.exports = {
   createReview,
   getReviewById,
@@ -63,4 +68,5 @@ module.exports = {
   deleteReview,
   listPendingReviews,
   moderateReview,
+  reportReview,
 };

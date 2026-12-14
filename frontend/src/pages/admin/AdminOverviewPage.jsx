@@ -13,7 +13,6 @@ import {
 } from 'recharts';
 import {
   BedDouble,
-  Building2,
   CalendarCheck,
   Clock,
   DollarSign,
@@ -57,12 +56,16 @@ export default function AdminOverviewPage() {
 
   const cards = [
     { label: 'Total Users', value: kpis.totalUsers ?? 0, icon: Users },
-    { label: 'Total Hotels', value: kpis.totalHotels ?? 0, icon: Building2 },
     { label: 'Total Rooms', value: kpis.totalRooms ?? 0, icon: BedDouble },
     { label: 'Total Bookings', value: kpis.totalBookings ?? 0, icon: CalendarCheck },
-    { label: 'Total Revenue', value: formatCurrency(kpis.totalRevenue ?? 0), icon: DollarSign },
-    { label: 'Pending Approvals', value: kpis.pendingHotelApprovals ?? 0, icon: Clock },
     { label: 'Active Bookings', value: kpis.activeBookings ?? 0, icon: CalendarCheck },
+    {
+      label: 'Total Revenue',
+      value: formatCurrency(kpis.totalRevenue ?? 0),
+      icon: DollarSign,
+      span: 'sm:col-span-2',
+    },
+    { label: 'Pending Approvals', value: kpis.pendingHotelApprovals ?? 0, icon: Clock },
     { label: 'Cancelled Bookings', value: kpis.cancelledBookings ?? 0, icon: XCircle },
   ];
 
@@ -76,10 +79,10 @@ export default function AdminOverviewPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {cards.map(({ label, value, icon: Icon }) => (
+        {cards.map(({ label, value, icon: Icon, span = '' }) => (
           <div
             key={label}
-            className="bg-[#18181B] border border-white/10 rounded-2xl p-5 flex items-center justify-between"
+            className={`bg-[#18181B] border border-white/10 rounded-2xl p-5 flex items-center justify-between ${span}`}
           >
             <div>
               <p className="text-[11px] uppercase tracking-wider text-[#D6D1C7]/70">{label}</p>

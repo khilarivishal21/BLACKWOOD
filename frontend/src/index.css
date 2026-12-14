@@ -25,3 +25,14 @@ body {
 .font-serif-display {
   font-family: var(--font-serif);
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #141416 !important;
+  }
+}

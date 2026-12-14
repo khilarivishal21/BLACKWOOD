@@ -14,6 +14,7 @@ const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const sanitizeUser = (user) => ({
   id: user._id.toString(),
+  name: user.fullName,
   fullName: user.fullName,
   email: user.email,
   phone: user.phone || null,
@@ -33,7 +34,11 @@ const pruneAndAppendRefreshToken = (user, rawRefreshToken) => {
   user.refreshTokens = activeTokens.slice(-MAX_ACTIVE_REFRESH_TOKENS);
 };
 
-const register = async ({ fullName, email, phone, password }) => {
+const register = async ({ fullName, name, email, phone, password, role }) => {
+  if (role && role !== 'CUSTOMER') {
+    throw new ApiError(403, 'Public registration is restricted to CUSTOMER accounts');
+  }
+
   const normalizedEmail = email.trim().toLowerCase();
   const existing = await User.findOne({ email: normalizedEmail });
   if (existing) {
@@ -41,11 +46,11 @@ const register = async ({ fullName, email, phone, password }) => {
   }
 
   const user = new User({
-    fullName,
+    fullName: fullName || name,
     email: normalizedEmail,
     phone,
     password,
-    role: 'USER',
+    role: 'CUSTOMER',
   });
 
   const accessToken = signAccessToken(user);
@@ -62,7 +67,7 @@ const register = async ({ fullName, email, phone, password }) => {
   };
 };
 
-const login = async ({ email, password }) => {
+const login = async ({ email, password, expectedRole = null }) => {
   const normalizedEmail = email.trim().toLowerCase();
   const user = await User.findOne({ email: normalizedEmail }).select('+password +refreshTokens');
 
@@ -77,6 +82,10 @@ const login = async ({ email, password }) => {
 
   if (!user.isActive) {
     throw new ApiError(403, 'Account is deactivated. Contact support.');
+  }
+
+  if (expectedRole && user.role !== expectedRole) {
+    throw new ApiError(403, `Access denied. ${expectedRole} role required.`);
   }
 
   const accessToken = signAccessToken(user);

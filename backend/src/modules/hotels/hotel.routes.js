@@ -21,14 +21,14 @@ const router = express.Router();
 router.get('/', listHotelsValidation, validateRequest, hotelController.listPublicHotels);
 
 // Owner & Admin management listing routes (must precede /:id)
-router.get('/owner/me', authenticate, authorize('HOTEL_OWNER'), hotelController.listOwnerHotels);
+router.get('/owner/me', authenticate, authorize('RECEPTIONIST', 'ADMIN'), hotelController.listOwnerHotels);
 router.get('/admin/all', authenticate, authorize('ADMIN'), hotelController.listAdminHotels);
 
 // Hotel registration (HOTEL_OWNER only)
 router.post(
   '/',
   authenticate,
-  authorize('HOTEL_OWNER'),
+  authorize('ADMIN'),
   createHotelValidation,
   validateRequest,
   hotelController.createHotel
@@ -47,7 +47,7 @@ router.get(
 router.patch(
   '/:id',
   authenticate,
-  authorize('HOTEL_OWNER', 'ADMIN'),
+  authorize('ADMIN'),
   updateHotelValidation,
   validateRequest,
   hotelController.updateHotel
@@ -56,7 +56,7 @@ router.patch(
 router.delete(
   '/:id',
   authenticate,
-  authorize('HOTEL_OWNER', 'ADMIN'),
+  authorize('ADMIN'),
   hotelIdParamValidation,
   validateRequest,
   hotelController.deactivateHotel
@@ -76,7 +76,7 @@ router.patch(
 router.post(
   '/:id/images',
   authenticate,
-  authorize('HOTEL_OWNER', 'ADMIN'),
+  authorize('ADMIN'),
   hotelIdParamValidation,
   validateRequest,
   uploadHotelImages,
@@ -86,7 +86,7 @@ router.post(
 router.put(
   '/:id/images',
   authenticate,
-  authorize('HOTEL_OWNER', 'ADMIN'),
+  authorize('ADMIN'),
   hotelIdParamValidation,
   validateRequest,
   uploadHotelImages,
@@ -96,7 +96,7 @@ router.put(
 router.delete(
   '/:id/images',
   authenticate,
-  authorize('HOTEL_OWNER', 'ADMIN'),
+  authorize('ADMIN'),
   hotelIdParamValidation,
   validateRequest,
   hotelController.deleteImage

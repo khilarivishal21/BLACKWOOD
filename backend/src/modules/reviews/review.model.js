@@ -65,6 +65,25 @@ const reviewSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    reportCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    reportedBy: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+      default: [],
+    },
+    reportReasons: {
+      type: [
+        {
+          userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+          reason: { type: String, trim: true, maxlength: 300 },
+          createdAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,

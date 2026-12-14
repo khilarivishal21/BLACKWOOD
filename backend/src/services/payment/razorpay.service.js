@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const Razorpay = require('razorpay');
+const env = require('../../config/env');
 const ApiError = require('../../utils/ApiError');
 
 let customRazorpayClient = null;
@@ -12,21 +13,32 @@ const resetRazorpayClient = () => {
   customRazorpayClient = null;
 };
 
-const getKeySecret = () => process.env.RAZORPAY_KEY_SECRET || '';
-const getWebhookSecret = () => process.env.RAZORPAY_WEBHOOK_SECRET || '';
+const getKeyId = () => process.env.RAZORPAY_KEY_ID || env.razorpay.keyId || '';
+const getKeySecret = () => process.env.RAZORPAY_KEY_SECRET || env.razorpay.keySecret || '';
+const getWebhookSecret = () =>
+  process.env.RAZORPAY_WEBHOOK_SECRET || env.razorpay.webhookSecret || '';
+
+const getPublicKeyId = () => getKeyId() || null;
 
 const getRazorpayClient = () => {
   if (customRazorpayClient) {
     return customRazorpayClient;
   }
 
-  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keyId = getKeyId();
   const keySecret = getKeySecret();
 
   if (!keyId || !keySecret) {
     throw new ApiError(
       500,
       'Razorpay credentials (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET) are not configured'
+    );
+  }
+
+  if (process.env.RAZORPAY_TEST_MODE_ONLY !== 'false' && !keyId.startsWith('rzp_test_')) {
+    throw new ApiError(
+      500,
+      'Only Razorpay Test Mode credentials (rzp_test_*) are permitted in this environment'
     );
   }
 
@@ -122,6 +134,7 @@ module.exports = {
   verifyPaymentSignature,
   verifyWebhookSignature,
   initiateRefund,
+  getPublicKeyId,
   setRazorpayClient,
   resetRazorpayClient,
 };

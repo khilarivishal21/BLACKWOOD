@@ -349,6 +349,37 @@ const getHotelRatingSummary = async (hotelId) => {
   };
 };
 
+const reportReview = async (reviewId, actor, reason) => {
+  const review = await Review.findById(reviewId);
+  if (!review || review.status !== 'APPROVED') {
+    throw new ApiError(404, 'Review not found');
+  }
+
+  if (review.userId.toString() === actor.id) {
+    throw new ApiError(400, 'You cannot report your own review');
+  }
+
+  const alreadyReported = (review.reportedBy || []).some(
+    (id) => id.toString() === actor.id
+  );
+  if (alreadyReported) {
+    throw new ApiError(409, 'You have already reported this review');
+  }
+
+  review.reportedBy = [...(review.reportedBy || []), actor.id];
+  review.reportReasons = [
+    ...(review.reportReasons || []),
+    { userId: actor.id, reason, createdAt: new Date() },
+  ];
+  review.reportCount = review.reportedBy.length;
+  await review.save();
+
+  return {
+    id: review._id.toString(),
+    reportCount: review.reportCount,
+  };
+};
+
 module.exports = {
   createReview,
   getReviewById,
@@ -359,5 +390,6 @@ module.exports = {
   listPendingReviews,
   moderateReview,
   getHotelRatingSummary,
+  reportReview,
   recalculateHotelRating,
 };

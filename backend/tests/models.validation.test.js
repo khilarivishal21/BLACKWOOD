@@ -20,16 +20,17 @@ const {
 const oid = () => new mongoose.Types.ObjectId();
 
 describe('User Model Schema Validation', () => {
-  it('accepts a valid user with default USER role and isActive', async () => {
+  it('accepts a valid user with default CUSTOMER role and isActive', async () => {
     const user = new User({
-      fullName: 'Aarav Mehta',
+      name: 'Aarav Mehta',
       email: 'AARAV@BLACKWOOD.COM',
       password: 'hashed_password_123',
       phone: '+91 9876543210',
     });
     await user.validate();
     assert.equal(user.email, 'aarav@blackwood.com');
-    assert.equal(user.role, 'USER');
+    assert.equal(user.name, 'Aarav Mehta');
+    assert.equal(user.role, 'CUSTOMER');
     assert.equal(user.isActive, true);
     assert.equal(User.schema.path('password').options.select, false);
   });
@@ -80,20 +81,22 @@ describe('Hotel Model Schema Validation', () => {
 });
 
 describe('Room Model Schema Validation', () => {
-  it('accepts a valid room with bookingLockVersion defaulting to 0', async () => {
+  it('accepts a valid DELUXE or PREMIUM room with bookingLockVersion defaulting to 0', async () => {
     const room = new Room({
       hotelId: oid(),
-      roomNumber: 'ph-101',
-      title: 'Presidential Penthouse Suite',
-      type: 'penthouse',
-      description: 'Panoramic skyline suite with private plunge pool and butler service.',
-      pricePerNight: 1250,
-      maxOccupancy: 4,
-      bedConfiguration: '1 King Bed',
-      sizeSqFt: 1800,
+      roomNumber: 'pr-101',
+      title: 'Premium Oceanfront Room',
+      category: 'PREMIUM',
+      description: 'Panoramic oceanfront residence with private balcony and butler service.',
+      pricePerNight: 540,
+      capacity: 3,
+      bedConfiguration: '1 Super King Bed',
+      sizeSqFt: 680,
     });
     await room.validate();
-    assert.equal(room.roomNumber, 'PH-101');
+    assert.equal(room.roomNumber, 'PR-101');
+    assert.equal(room.category, 'PREMIUM');
+    assert.equal(room.capacity, 3);
     assert.equal(room.currency, 'USD');
     assert.equal(room.bookingLockVersion, 0);
   });

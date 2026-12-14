@@ -98,6 +98,11 @@ export default function AdminReviewsPage() {
                   <span className="font-medium text-[#F8F6F2]">{rev.hotelName}</span>
                   <span className="text-[#C6A463] font-semibold">{rev.rating}.0 ★</span>
                   <StatusBadge status={rev.status} />
+                  {rev.reportCount > 0 && (
+                    <span className="bg-red-500/15 border border-red-500/30 text-red-300 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full">
+                      {rev.reportCount} Reports
+                    </span>
+                  )}
                 </div>
                 {rev.title && <p className="text-sm font-medium text-[#F8F6F2]">{rev.title}</p>}
                 <p className="text-xs text-[#D6D1C7]/85">{rev.comment}</p>

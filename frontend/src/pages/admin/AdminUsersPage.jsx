@@ -8,10 +8,10 @@ import Toast from '../../components/Toast';
 import { getAdminUsers, updateAdminUserStatus } from '../../services/adminService';
 import { extractErrorMessage, formatDate } from '../../utils/formatters';
 
-export default function AdminUsersPage() {
+export default function AdminUsersPage({ defaultRole = '', title = 'User Management' }) {
   const [users, setUsers] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1 });
-  const [roleFilter, setRoleFilter] = useState('');
+  const [roleFilter, setRoleFilter] = useState(defaultRole);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -62,7 +62,7 @@ export default function AdminUsersPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs uppercase tracking-[0.25em] text-[#C6A463]">Directory</p>
-          <h1 className="text-3xl font-serif-display text-[#F8F6F2] mt-1">User Management</h1>
+          <h1 className="text-3xl font-serif-display text-[#F8F6F2] mt-1">{title}</h1>
         </div>
         <div className="flex flex-wrap gap-3">
           <input
@@ -78,8 +78,8 @@ export default function AdminUsersPage() {
             className="bg-[#18181B] border border-white/15 rounded-xl px-3.5 py-2 text-xs text-[#F8F6F2] outline-none"
           >
             <option value="">All Roles</option>
-            <option value="USER">USER</option>
-            <option value="HOTEL_OWNER">HOTEL_OWNER</option>
+            <option value="CUSTOMER">CUSTOMER</option>
+            <option value="RECEPTIONIST">RECEPTIONIST</option>
             <option value="ADMIN">ADMIN</option>
           </select>
         </div>

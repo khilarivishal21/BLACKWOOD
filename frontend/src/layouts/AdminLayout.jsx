@@ -2,28 +2,30 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
-  Building2,
+  BedDouble,
   CalendarCheck,
   CreditCard,
   LayoutDashboard,
   LogOut,
   Menu,
-  MessageSquare,
   Settings,
+  UserCircle,
+  UserCog,
   Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
 const NAV_ITEMS = [
-  { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/admin/hotels', label: 'Hotels', icon: Building2 },
-  { to: '/admin/users', label: 'Users', icon: Users },
-  { to: '/admin/bookings', label: 'Bookings', icon: CalendarCheck },
+  { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/admin/rooms', label: 'Room Management', icon: BedDouble },
+  { to: '/admin/bookings', label: 'Reservations', icon: CalendarCheck },
+  { to: '/admin/customers', label: 'Customers', icon: Users },
+  { to: '/admin/receptionists', label: 'Receptionists', icon: UserCog },
   { to: '/admin/payments', label: 'Payments', icon: CreditCard },
-  { to: '/admin/reviews', label: 'Reviews', icon: MessageSquare },
-  { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+  { to: '/admin/analytics', label: 'Reports', icon: BarChart3 },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
+  { to: '/admin/profile', label: 'Profile', icon: UserCircle },
 ];
 
 export default function AdminLayout() {
@@ -32,8 +34,9 @@ export default function AdminLayout() {
   const navigate = useNavigate();
 
   const handleLogout = async () => {
+    setSidebarOpen(false);
+    navigate('/', { replace: true });
     await logout();
-    navigate('/admin/login');
   };
 
   const linkClass = ({ isActive }) =>
@@ -53,7 +56,7 @@ export default function AdminLayout() {
       >
         <div>
           <div className="h-20 px-6 flex items-center justify-between border-b border-white/10">
-            <Link to="/admin">
+            <Link to="/admin/dashboard">
               <span className="text-[10px] uppercase tracking-[0.3em] text-[#C6A463] block">
                 Admin Suite
               </span>

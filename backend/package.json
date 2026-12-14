@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "node --test tests/models.validation.test.js tests/booking.unit.test.js tests/search.unit.test.js"
+    "seed": "node src/scripts/seed.js",
+    "seed:clear": "node src/scripts/seed.js --clear",
+    "test": "node --test tests/models.validation.test.js tests/booking.unit.test.js tests/search.unit.test.js tests/platform.redis.unit.test.js tests/reception.rbac.unit.test.js tests/seed.validation.test.js"
   },
   "keywords": [],
   "author": "",
@@ -26,7 +28,10 @@
     "mongoose": "^9.13.4",
     "morgan": "^1.12.1",
     "multer": "^2.5.0",
+    "pdfkit": "^0.21.0",
+    "rate-limit-redis": "^6.0.2",
     "razorpay": "^2.9.8",
+    "redis": "^6.4.0",
     "swagger-jsdoc": "^6.3.0",
     "swagger-ui-express": "^5.0.1"
   },

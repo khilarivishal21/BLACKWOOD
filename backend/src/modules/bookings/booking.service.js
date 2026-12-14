@@ -8,16 +8,41 @@ const {
 const { runInTransaction } = require('../../utils/transaction');
 const Hotel = require('../hotels/hotel.model');
 const Room = require('../rooms/room.model');
+const PlatformSetting = require('../admin/settings.model');
 const Booking = require('./booking.model');
 
-const PENDING_HOLD_MINUTES = 15;
-const TAX_RATE = 0.12;
+const DEFAULT_PENDING_HOLD_MINUTES = 15;
+const DEFAULT_TAX_RATE = 0.12;
+
+const getEffectivePlatformSettings = async (session = null) => {
+  const query = PlatformSetting.findOne({ key: 'global' });
+  const doc = session ? await query.session(session) : await query;
+
+  const rawTax = doc?.taxRate;
+  const taxRate =
+    typeof rawTax === 'number' && Number.isFinite(rawTax) && rawTax >= 0 && rawTax <= 0.5
+      ? rawTax
+      : DEFAULT_TAX_RATE;
+
+  const rawHold = doc?.pendingHoldMinutes;
+  const pendingHoldMinutes =
+    typeof rawHold === 'number' && Number.isInteger(rawHold) && rawHold >= 5 && rawHold <= 60
+      ? rawHold
+      : DEFAULT_PENDING_HOLD_MINUTES;
+
+  return {
+    taxRate,
+    pendingHoldMinutes,
+    maintenanceMode: Boolean(doc?.maintenanceMode),
+  };
+};
 
 const ALLOWED_BOOKING_TRANSITIONS = {
   PENDING: ['CONFIRMED', 'CANCELLED', 'EXPIRED'],
-  CONFIRMED: ['CHECKED_IN', 'CANCELLED'],
-  CHECKED_IN: ['CHECKED_OUT'],
+  CONFIRMED: ['CHECKED_IN', 'COMPLETED', 'CANCELLED'],
+  CHECKED_IN: ['CHECKED_OUT', 'COMPLETED'],
   CHECKED_OUT: [],
+  COMPLETED: [],
   CANCELLED: [],
   EXPIRED: [],
 };
@@ -60,15 +85,16 @@ const buildOverlapFilter = ({ roomId, checkInDate, checkOutDate, now = new Date(
   ],
 });
 
-const calculatePricing = (pricePerNight, nights) => {
+const calculatePricing = (pricePerNight, nights, taxRate = DEFAULT_TAX_RATE) => {
   const subtotal = roundCurrency(pricePerNight * nights);
-  const taxAmount = roundCurrency(subtotal * TAX_RATE);
+  const taxAmount = roundCurrency(subtotal * taxRate);
   const totalAmount = roundCurrency(subtotal + taxAmount);
   return { subtotal, taxAmount, totalAmount };
 };
 
 const formatBooking = (booking, { includeAuditLogs = false } = {}) => ({
   id: booking._id.toString(),
+  bookingId: booking.bookingReference,
   bookingReference: booking.bookingReference,
   userId: booking.userId.toString(),
   hotelId: booking.hotelId.toString(),
@@ -82,6 +108,8 @@ const formatBooking = (booking, { includeAuditLogs = false } = {}) => ({
   totalAmount: booking.totalAmount,
   currency: booking.currency,
   status: booking.status,
+  bookingStatus: booking.status,
+  paymentStatus: booking.paymentStatus || 'PENDING',
   guestDetails: booking.guestDetails || null,
   specialRequests: booking.specialRequests || null,
   expiresAt: booking.expiresAt || null,
@@ -128,15 +156,18 @@ const checkAvailability = async ({ hotelId, roomId, checkInDate, checkOutDate })
     throw new ApiError(404, 'Hotel is unavailable for reservations');
   }
 
-  const conflict = await Booking.findOne(
-    buildOverlapFilter({
-      roomId: room._id,
-      checkInDate: dates.checkInDate,
-      checkOutDate: dates.checkOutDate,
-    })
-  ).select('_id');
+  const [conflict, settings] = await Promise.all([
+    Booking.findOne(
+      buildOverlapFilter({
+        roomId: room._id,
+        checkInDate: dates.checkInDate,
+        checkOutDate: dates.checkOutDate,
+      })
+    ).select('_id'),
+    getEffectivePlatformSettings(),
+  ]);
 
-  const pricing = calculatePricing(room.pricePerNight, dates.nights);
+  const pricing = calculatePricing(room.pricePerNight, dates.nights, settings.taxRate);
 
   return {
     available: !conflict,
@@ -176,8 +207,12 @@ const createBooking = async (actor, payload, idempotencyKeyInput) => {
       }
 
       // Acquire document-level write lock on Room to serialize concurrent reservations
+      const roomFilter = { _id: payload.roomId, isActive: true };
+      if (payload.hotelId) {
+        roomFilter.hotelId = payload.hotelId;
+      }
       const room = await Room.findOneAndUpdate(
-        { _id: payload.roomId, hotelId: payload.hotelId, isActive: true },
+        roomFilter,
         { $inc: { bookingLockVersion: 1 } },
         { session, returnDocument: 'after' }
       );
@@ -186,8 +221,13 @@ const createBooking = async (actor, payload, idempotencyKeyInput) => {
         throw new ApiError(404, 'Room not found or inactive for this hotel');
       }
 
+      if (room.status && room.status !== 'AVAILABLE') {
+        throw new ApiError(409, `Room is currently ${room.status.toLowerCase()} and unavailable`);
+      }
+
+      const resolvedHotelId = payload.hotelId || room.hotelId;
       const hotel = await Hotel.findOne({
-        _id: payload.hotelId,
+        _id: resolvedHotelId,
         isActive: true,
         approvalStatus: 'APPROVED',
       }).session(session);
@@ -219,8 +259,15 @@ const createBooking = async (actor, payload, idempotencyKeyInput) => {
         throw new ApiError(409, 'Room is unavailable for the selected dates');
       }
 
-      const pricing = calculatePricing(room.pricePerNight, dates.nights);
-      const expiresAt = new Date(now.getTime() + PENDING_HOLD_MINUTES * 60 * 1000);
+      const settings = await getEffectivePlatformSettings(session);
+      if (settings.maintenanceMode) {
+        throw new ApiError(503, 'Reservations are temporarily paused for platform maintenance');
+      }
+
+      const pricing = calculatePricing(room.pricePerNight, dates.nights, settings.taxRate);
+      const expiresAt = new Date(
+        now.getTime() + settings.pendingHoldMinutes * 60 * 1000
+      );
 
       const guestDetails = {
         fullName: payload.guestDetails?.fullName || actor.fullName,
@@ -536,6 +583,7 @@ const expireStalePendingBookings = async () => {
 };
 
 module.exports = {
+  formatBooking,
   checkAvailability,
   createBooking,
   getBookingById,
@@ -548,6 +596,9 @@ module.exports = {
   cancelBooking,
   adminOverrideBooking,
   expireStalePendingBookings,
+  getEffectivePlatformSettings,
+  calculatePricing,
   ALLOWED_BOOKING_TRANSITIONS,
-  PENDING_HOLD_MINUTES,
+  DEFAULT_PENDING_HOLD_MINUTES,
+  DEFAULT_TAX_RATE,
 };

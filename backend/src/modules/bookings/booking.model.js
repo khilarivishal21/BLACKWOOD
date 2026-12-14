@@ -40,6 +40,7 @@ const bookingSchema = new mongoose.Schema(
   {
     bookingReference: {
       type: String,
+      alias: 'bookingId',
       required: [true, 'Booking reference is required'],
       unique: true,
       uppercase: true,
@@ -52,6 +53,7 @@ const bookingSchema = new mongoose.Schema(
     },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
+      alias: 'customer',
       ref: 'User',
       required: [true, 'User reference is required'],
     },
@@ -62,15 +64,18 @@ const bookingSchema = new mongoose.Schema(
     },
     roomId: {
       type: mongoose.Schema.Types.ObjectId,
+      alias: 'room',
       ref: 'Room',
       required: [true, 'Room reference is required'],
     },
     checkInDate: {
       type: Date,
+      alias: 'checkIn',
       required: [true, 'Check-in date is required'],
     },
     checkOutDate: {
       type: Date,
+      alias: 'checkOut',
       required: [true, 'Check-out date is required'],
       validate: {
         validator: function (value) {
@@ -90,6 +95,7 @@ const bookingSchema = new mongoose.Schema(
     },
     guestsCount: {
       type: Number,
+      alias: 'guests',
       required: [true, 'Guests count is required'],
       min: [1, 'At least 1 guest is required'],
       validate: {
@@ -123,10 +129,16 @@ const bookingSchema = new mongoose.Schema(
     },
     status: {
       type: String,
+      alias: 'bookingStatus',
       enum: {
         values: BOOKING_STATUSES,
         message: 'Invalid booking status',
       },
+      default: 'PENDING',
+    },
+    paymentStatus: {
+      type: String,
+      enum: ['PENDING', 'PAID', 'FAILED', 'REFUNDED', 'PARTIALLY_REFUNDED'],
       default: 'PENDING',
     },
     specialRequests: {

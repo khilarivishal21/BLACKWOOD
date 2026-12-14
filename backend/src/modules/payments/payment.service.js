@@ -65,6 +65,7 @@ const createOrder = async (actor, payload, idempotencyKeyInput) => {
     if (existing) {
       return {
         payment: formatPayment(existing),
+        keyId: razorpayService.getPublicKeyId(),
         order: {
           id: existing.gatewayOrderId,
           amount: Math.round(existing.amount * 100),
@@ -158,6 +159,7 @@ const createOrder = async (actor, payload, idempotencyKeyInput) => {
 
     return {
       payment: formatPayment(payment.doc),
+      keyId: razorpayService.getPublicKeyId(),
       order: {
         id: order.id,
         amount: order.amount,
@@ -203,7 +205,13 @@ const verifyPayment = async (
   }
 
   if (existingPayment.status === 'PAID' || existingPayment.status === 'paid') {
-    return { payment: formatPayment(existingPayment), replayed: true };
+    const paidBooking = await Booking.findById(existingPayment.bookingId);
+    return {
+      payment: formatPayment(existingPayment),
+      bookingStatus: paidBooking?.status || 'CONFIRMED',
+      bookingPaymentStatus: paidBooking?.paymentStatus || 'PAID',
+      replayed: true,
+    };
   }
 
   const isSignatureValid = razorpayService.verifyPaymentSignature({
@@ -216,6 +224,10 @@ const verifyPayment = async (
     existingPayment.status = 'FAILED';
     existingPayment.failureReason = 'Invalid payment signature';
     await existingPayment.save();
+    await Booking.updateOne(
+      { _id: existingPayment.bookingId },
+      { $set: { paymentStatus: 'FAILED' } }
+    );
     throw new ApiError(400, 'Invalid payment signature');
   }
 
@@ -228,6 +240,10 @@ const verifyPayment = async (
     const booking = await Booking.findById(payment.bookingId).session(session);
     if (!booking) {
       throw new ApiError(404, 'Associated booking not found');
+    }
+
+    if (Math.round(payment.amount * 100) !== Math.round(booking.totalAmount * 100)) {
+      throw new ApiError(409, 'Payment amount does not match booking total amount');
     }
 
     const now = new Date();
@@ -260,14 +276,16 @@ const verifyPayment = async (
     payment.status = 'PAID';
     payment.gatewayPaymentId = razorpayPaymentId;
     payment.transactionId = razorpayPaymentId;
+    payment.failureReason = undefined;
     payment.paidAt = now;
     await payment.save({ session });
 
+    booking.paymentStatus = 'PAID';
     if (booking.status === 'PENDING' || booking.status === 'pending') {
       booking.status = 'CONFIRMED';
       booking.expiresAt = undefined;
-      await booking.save({ session });
     }
+    await booking.save({ session });
 
     return { payment, replayed: false, latePayment: false };
   });
@@ -356,19 +374,26 @@ const handleWebhook = async ({ rawBody, signature, eventId, payload }) => {
       payment.status = 'PAID';
       payment.gatewayPaymentId = gatewayPaymentId;
       payment.transactionId = gatewayPaymentId;
+      payment.failureReason = undefined;
       payment.paidAt = now;
       await payment.save({ session });
 
+      booking.paymentStatus = 'PAID';
       if (booking.status === 'PENDING' || booking.status === 'pending') {
         booking.status = 'CONFIRMED';
         booking.expiresAt = undefined;
-        await booking.save({ session });
       }
+      await booking.save({ session });
     } else if (eventType === 'payment.failed') {
       if (payment.status === 'PENDING' || payment.status === 'PROCESSING') {
         payment.status = 'FAILED';
         payment.failureReason =
           paymentEntity?.error_description || 'Payment failed at gateway';
+        await Booking.updateOne(
+          { _id: payment.bookingId, paymentStatus: { $ne: 'PAID' } },
+          { $set: { paymentStatus: 'FAILED' } },
+          { session }
+        );
       }
       await payment.save({ session });
     } else if (eventType === 'refund.processed' && refundEntity) {

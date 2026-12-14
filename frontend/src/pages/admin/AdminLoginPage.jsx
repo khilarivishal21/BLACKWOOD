@@ -28,7 +28,7 @@ export default function AdminLoginPage() {
         setError('Access denied. Administrator privileges are required.');
         return;
       }
-      navigate('/admin', { replace: true });
+      navigate('/admin/dashboard', { replace: true });
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {

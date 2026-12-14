@@ -26,6 +26,7 @@ const paymentSchema = new mongoose.Schema(
   {
     bookingId: {
       type: mongoose.Schema.Types.ObjectId,
+      alias: 'booking',
       ref: 'Booking',
       required: [true, 'Booking reference is required'],
     },
@@ -49,6 +50,7 @@ const paymentSchema = new mongoose.Schema(
     },
     method: {
       type: String,
+      alias: 'paymentMethod',
       required: [true, 'Payment method is required'],
       enum: {
         values: PAYMENT_METHODS,
@@ -58,6 +60,7 @@ const paymentSchema = new mongoose.Schema(
     },
     status: {
       type: String,
+      alias: 'paymentStatus',
       enum: {
         values: PAYMENT_STATUSES,
         message: 'Invalid payment status',
@@ -116,6 +119,7 @@ const paymentSchema = new mongoose.Schema(
     },
     paidAt: {
       type: Date,
+      alias: 'paymentDate',
     },
     refundedAt: {
       type: Date,

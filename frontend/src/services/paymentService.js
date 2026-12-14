@@ -11,3 +11,8 @@ export const createPaymentOrder = async (payload, idempotencyKey) => {
   });
   return res.data.data;
 };
+
+export const verifyRazorpayPayment = async (payload) => {
+  const res = await api.post('/payments/verify', payload);
+  return res.data.data;
+};

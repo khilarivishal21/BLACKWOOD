@@ -22,6 +22,12 @@ export const setStoredToken = (token) => {
   }
 };
 
+export const clearAuthClientState = () => {
+  localStorage.removeItem(TOKEN_STORAGE_KEY);
+  sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  delete api.defaults.headers.common.Authorization;
+};
+
 api.interceptors.request.use((config) => {
   const token = getStoredToken();
   if (token && !config.headers.Authorization) {

@@ -1,36 +1,58 @@
 import { useCallback, useEffect, useState } from 'react';
+import { FileText, Search } from 'lucide-react';
 import ConfirmModal from '../../components/ConfirmModal';
 import EmptyState from '../../components/EmptyState';
 import ErrorBanner from '../../components/ErrorBanner';
+import InvoiceModal from '../../components/InvoiceModal';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import StatusBadge from '../../components/StatusBadge';
 import Toast from '../../components/Toast';
 import { getAdminPayments, initiateAdminRefund } from '../../services/adminService';
+import { getInvoiceByBookingId, listInvoices } from '../../services/invoiceService';
 import { extractErrorMessage, formatCurrency, formatDate } from '../../utils/formatters';
 
 export default function AdminPaymentsPage() {
   const [payments, setPayments] = useState([]);
+  const [invoices, setInvoices] = useState([]);
+  const [invoiceSearch, setInvoiceSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState(null);
   const [refundTarget, setRefundTarget] = useState(null);
+  const [invoiceModal, setInvoiceModal] = useState(null);
 
   const loadPayments = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const res = await getAdminPayments({
-        limit: 25,
-        ...(statusFilter ? { status: statusFilter } : {}),
-      });
-      setPayments(res.items || []);
+      const [payRes, invRes] = await Promise.all([
+        getAdminPayments({
+          limit: 25,
+          ...(statusFilter ? { status: statusFilter } : {}),
+        }),
+        listInvoices({
+          limit: 25,
+          ...(invoiceSearch.trim() ? { search: invoiceSearch.trim() } : {}),
+        }),
+      ]);
+      setPayments(payRes.items || []);
+      setInvoices(invRes.items || []);
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, invoiceSearch]);
+
+  const openBookingInvoice = async (bookingId) => {
+    try {
+      const inv = await getInvoiceByBookingId(bookingId);
+      setInvoiceModal(inv);
+    } catch (err) {
+      setToast({ message: extractErrorMessage(err), type: 'error' });
+    }
+  };
 
   useEffect(() => {
     loadPayments();
@@ -116,8 +138,18 @@ export default function AdminPaymentsPage() {
                       <StatusBadge status={p.status} />
                     </td>
                     <td className="p-4 text-[#D6D1C7]/70">{formatDate(p.createdAt)}</td>
-                    <td className="p-4 text-right">
-                      {canRefund ? (
+                    <td className="p-4 text-right space-x-3">
+                      {p.bookingId && (
+                        <button
+                          type="button"
+                          onClick={() => openBookingInvoice(p.bookingId)}
+                          className="inline-flex items-center gap-1 text-[#D6D1C7] hover:text-[#C6A463] cursor-pointer"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          Invoice
+                        </button>
+                      )}
+                      {canRefund && (
                         <button
                           type="button"
                           onClick={() => setRefundTarget(p)}
@@ -125,8 +157,6 @@ export default function AdminPaymentsPage() {
                         >
                           Issue Refund
                         </button>
-                      ) : (
-                        <span className="text-[#D6D1C7]/40">—</span>
                       )}
                     </td>
                   </tr>
@@ -137,6 +167,74 @@ export default function AdminPaymentsPage() {
         </div>
       )}
 
+      {/* Invoices Directory & Search */}
+      <div className="space-y-4 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h2 className="text-2xl font-serif-display text-[#F8F6F2]">Hotel Invoices</h2>
+          <div className="relative w-full sm:w-80">
+            <Search className="w-4 h-4 text-[#C6A463] absolute left-3.5 top-2.5" />
+            <input
+              type="text"
+              value={invoiceSearch}
+              onChange={(e) => setInvoiceSearch(e.target.value)}
+              placeholder="Search invoice # or booking ID..."
+              className="w-full bg-[#18181B] border border-white/15 rounded-xl pl-10 pr-4 py-2 text-xs text-[#F8F6F2] outline-none"
+            />
+          </div>
+        </div>
+
+        {invoices.length === 0 ? (
+          <EmptyState
+            title="No Invoices Generated Yet"
+            description="Invoices appear here once generated for customer or desk reservations."
+          />
+        ) : (
+          <div className="bg-[#18181B] border border-white/10 rounded-2xl overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-white/10 text-[#C6A463] uppercase tracking-wider">
+                <tr>
+                  <th className="p-4">Invoice #</th>
+                  <th className="p-4">Booking ID</th>
+                  <th className="p-4">Guest</th>
+                  <th className="p-4">Total</th>
+                  <th className="p-4">Paid</th>
+                  <th className="p-4">Status</th>
+                  <th className="p-4 text-right">View</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {invoices.map((inv) => (
+                  <tr key={inv.id}>
+                    <td className="p-4 font-mono text-[#C6A463]">{inv.invoiceNumber}</td>
+                    <td className="p-4 font-mono text-[#F8F6F2]">{inv.bookingReference}</td>
+                    <td className="p-4 text-[#D6D1C7]">{inv.customer?.name}</td>
+                    <td className="p-4 text-[#F8F6F2]">
+                      {formatCurrency(inv.billing?.totalAmount, inv.billing?.currency)}
+                    </td>
+                    <td className="p-4 text-[#D6D1C7]">
+                      {formatCurrency(inv.billing?.amountPaid, inv.billing?.currency)}
+                    </td>
+                    <td className="p-4">
+                      <StatusBadge status={inv.payment?.paymentStatus} />
+                    </td>
+                    <td className="p-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setInvoiceModal(inv)}
+                        className="inline-flex items-center gap-1 text-[#C6A463] hover:underline cursor-pointer"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        Open
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       <ConfirmModal
         open={Boolean(refundTarget)}
         title="Initiate Full Remaining Refund"
@@ -146,6 +244,9 @@ export default function AdminPaymentsPage() {
         onConfirm={handleRefund}
         onCancel={() => setRefundTarget(null)}
       />
+      {invoiceModal && (
+        <InvoiceModal invoice={invoiceModal} onClose={() => setInvoiceModal(null)} />
+      )}
       <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );

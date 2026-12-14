@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Calendar, CreditCard, Star, Trash2, User } from 'lucide-react';
+import { Calendar, CreditCard, FileText, Star, Trash2, User } from 'lucide-react';
 import EmptyState from '../components/EmptyState';
 import ErrorBanner from '../components/ErrorBanner';
+import InvoiceModal from '../components/InvoiceModal';
 import LoadingSpinner from '../components/LoadingSpinner';
 import StatusBadge from '../components/StatusBadge';
 import { useAuth } from '../hooks/useAuth';
@@ -11,6 +12,7 @@ import {
   confirmBooking,
   getBookingHistory,
 } from '../services/bookingService';
+import { getInvoiceByBookingId } from '../services/invoiceService';
 import { getMyPayments } from '../services/paymentService';
 import { createReview, deleteReview, getMyReviews } from '../services/reviewService';
 import { changePassword, updateProfile } from '../services/userService';
@@ -30,6 +32,7 @@ export default function DashboardPage() {
   const [error, setError] = useState('');
   const [actionMsg, setActionMsg] = useState('');
   const [reviewTarget, setReviewTarget] = useState(null);
+  const [invoiceModal, setInvoiceModal] = useState(null);
 
   const profileForm = useForm({
     defaultValues: {
@@ -71,6 +74,16 @@ export default function DashboardPage() {
       await cancelBooking(bookingId, 'Cancelled from guest dashboard');
       setActionMsg('Reservation cancelled.');
       await loadDashboard();
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    }
+  };
+
+  const handleViewInvoice = async (bookingId) => {
+    setError('');
+    try {
+      const inv = await getInvoiceByBookingId(bookingId);
+      setInvoiceModal(inv);
     } catch (err) {
       setError(extractErrorMessage(err));
     }
@@ -234,6 +247,14 @@ export default function DashboardPage() {
                       </div>
 
                       <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleViewInvoice(b.id)}
+                          className="inline-flex items-center gap-1.5 border border-white/15 hover:border-[#C6A463] text-[#C6A463] text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg cursor-pointer"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          Invoice
+                        </button>
                         {canConfirm && (
                           <button
                             type="button"
@@ -478,6 +499,10 @@ export default function DashboardPage() {
             </div>
           )}
         </>
+      )}
+
+      {invoiceModal && (
+        <InvoiceModal invoice={invoiceModal} onClose={() => setInvoiceModal(null)} />
       )}
     </div>
   );

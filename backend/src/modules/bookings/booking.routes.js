@@ -40,7 +40,7 @@ router.get(
 
 router.get(
   '/hotel/:hotelId',
-  authorize('HOTEL_OWNER', 'ADMIN'),
+  authorize('RECEPTIONIST', 'ADMIN'),
   listHotelBookingsValidation,
   validateRequest,
   bookingController.listHotelBookings

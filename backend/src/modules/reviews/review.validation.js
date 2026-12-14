@@ -104,6 +104,16 @@ const moderateReviewValidation = [
     .withMessage('Moderation reason cannot exceed 300 characters'),
 ];
 
+const reportReviewValidation = [
+  ...reviewIdParamValidation,
+  body('reason')
+    .trim()
+    .notEmpty()
+    .withMessage('Report reason is required')
+    .isLength({ min: 5, max: 300 })
+    .withMessage('Report reason must be 5–300 characters'),
+];
+
 module.exports = {
   reviewIdParamValidation,
   hotelIdParamValidation,
@@ -112,4 +122,5 @@ module.exports = {
   listHotelReviewsValidation,
   listPaginationValidation,
   moderateReviewValidation,
+  reportReviewValidation,
 };

@@ -45,7 +45,7 @@ const availabilityValidation = [
 
 const createBookingValidation = [
   ...blockProtectedFields(),
-  body('hotelId').isMongoId().withMessage('Valid hotelId is required'),
+  body('hotelId').optional().isMongoId().withMessage('Valid hotelId is required'),
   body('roomId').isMongoId().withMessage('Valid roomId is required'),
   body('checkInDate').isISO8601().withMessage('Valid ISO checkInDate is required'),
   body('checkOutDate').isISO8601().withMessage('Valid ISO checkOutDate is required'),

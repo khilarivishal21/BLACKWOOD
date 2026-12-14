@@ -4,8 +4,14 @@ const { getRefreshCookieOptions } = require('../../utils/token');
 const authService = require('./auth.service');
 
 const register = asyncHandler(async (req, res) => {
-  const { fullName, email, phone, password } = req.body;
-  const result = await authService.register({ fullName, email, phone, password });
+  const { fullName, name, email, phone, password, role } = req.body;
+  const result = await authService.register({
+    fullName: fullName || name,
+    email,
+    phone,
+    password,
+    role,
+  });
 
   res.cookie('refreshToken', result.refreshToken, getRefreshCookieOptions());
   res.status(201).json(
@@ -30,6 +36,21 @@ const login = asyncHandler(async (req, res) => {
     })
   );
 });
+
+const loginWithRole = (expectedRole) =>
+  asyncHandler(async (req, res) => {
+    const { email, password } = req.body;
+    const result = await authService.login({ email, password, expectedRole });
+
+    res.cookie('refreshToken', result.refreshToken, getRefreshCookieOptions());
+    res.status(200).json(
+      new ApiResponse(200, `${expectedRole} login successful`, {
+        user: result.user,
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+      })
+    );
+  });
 
 const refresh = asyncHandler(async (req, res) => {
   const incomingToken = req.cookies?.refreshToken || req.body?.refreshToken;
@@ -80,6 +101,7 @@ const resetPassword = asyncHandler(async (req, res) => {
 module.exports = {
   register,
   login,
+  loginWithRole,
   refresh,
   logout,
   forgotPassword,
